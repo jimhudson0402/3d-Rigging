@@ -90,6 +90,12 @@ Json process(const Json& request,const FaceRig::ArkitTemplate& tmpl){
   const int maximum=options.maxShapes>0?std::min(options.maxShapes,tmpl.shapeCount()):tmpl.shapeCount();
   for(const auto& name:requested){bool found=false;for(int i=0;i<maximum;i++)if(tmpl.shapes()[std::size_t(i)].name==name)found=true;require(found,"Выбранное выражение отсутствует в расчётном наборе шаблона.");}}
  const auto progress=[](int done,int total,const char* phase){std::cerr<<Json({{"progress",{{"done",done},{"total",total},{"phase",phase}}}}).dump()<<'\n'<<std::flush;return true;};
+ // The source core reports its first fitting update only after a complete
+ // stiffness level. Report this worker's validated start before that possibly
+ // long computation so the UI can show progress and cancel immediately.
+ // done=0 denotes startup, not a completed numerical iteration.
+ const int shapeTotal=options.maxShapes>0?std::min(options.maxShapes,tmpl.shapeCount()):tmpl.shapeCount();
+ progress(0,int(FaceRig::NricpOptions{}.stiffness.size())+shapeTotal,"Fitting face template…");
  const auto result=FaceRig::buildFaceRig(positions,indices,tmpl,options,mask,anchors,progress);
  if(!result.ok){
   Json failure={{"ok",false},{"code","fit_failed"},{"error","Исходный алгоритм QtMeshEditor не смог привязать лицевой шаблон."},{"detail",result.error},{"engine",engine()}};

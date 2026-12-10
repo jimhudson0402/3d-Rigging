@@ -12,6 +12,7 @@ import {inferMeshHeadRegion} from './rig/head-region';
 import {detectFaceOnSurface,compactFaceRegion,type FaceTemplate} from './face-detection-view';
 import {createFaceControlRig,solveFaceControls,type FaceControlRig} from './rig/face-controls';
 import {captureHeadLocalRotation} from './rig/capture-pose';
+import {facePointerProjection} from './rig/face-projection';
 import {ExclusiveOperationGate,type OperationLease} from './rig/operation-lease';
 import {solveCCD,createHumanoid} from './rig/body';
 import {bindMeshSet} from './rig/binding';
@@ -318,18 +319,21 @@ function getControlRig(mesh:T.Mesh){
  for(const [name,index] of Object.entries(mesh.morphTargetDictionary)){const a=mesh.geometry.morphAttributes.position[index];deltas[name]=Float32Array.from(a.array,(value,i)=>value-(mesh.geometry.morphTargetsRelative?0:p.array[i]));}
  rig=createFaceControlRig(p.array,mesh.geometry.index?.array??null,lm,deltas,{mask:masks.get(mesh)});controlRigs.set(mesh,rig);return rig;
 }
-function unskinTarget(mesh:T.Mesh,index:number,target:T.Vector3){
- if(!(mesh instanceof T.SkinnedMesh))return target;
+function skinDeformationMatrix(mesh:T.Mesh,index:number){
+ if(!(mesh instanceof T.SkinnedMesh))return new T.Matrix4();
  mesh.skeleton.update();const weights=mesh.geometry.attributes.skinWeight,ids=mesh.geometry.attributes.skinIndex;
  const mix=new T.Matrix4();mix.elements.fill(0);
  for(let k=0;k<4;k++){const w=weights.getComponent(index,k),bone=ids.getComponent(index,k);for(let j=0;j<16;j++)mix.elements[j]+=mesh.skeleton.boneMatrices![bone*16+j]*w;}
- mix.premultiply(mesh.bindMatrixInverse).multiply(mesh.bindMatrix);if(Math.abs(mix.determinant())<1e-12)return target;return target.applyMatrix4(mix.invert());
+ return mix.premultiply(mesh.bindMatrixInverse).multiply(mesh.bindMatrix);
 }
 function dragFaceControl(e:PointerEvent,key:string){
  if(!activeMesh||!poseDragPlane)return;pointerRay(e);const hit=ray.ray.intersectPlane(poseDragPlane,new T.Vector3());if(!hit)return;
  const mesh=activeMesh,rig=getControlRig(mesh),control=rig.controls.find(c=>c.id===key);if(!control)return;
- const target=unskinTarget(mesh,control.vertexIndex,mesh.worldToLocal(hit));
- const result=solveFaceControls(rig,{[key]:target.toArray()},poseDragWeights);
+ const skin=skinDeformationMatrix(mesh,control.vertexIndex);
+ if(Math.abs(skin.determinant())<1e-12){status('Сбросьте позу: масштаб управляющей точки вырожден.');return;}
+ const projection=facePointerProjection(mesh.matrixWorld.clone().multiply(skin),camera,hit);
+ const target=mesh.worldToLocal(hit.clone()).applyMatrix4(skin.invert());
+ const result=solveFaceControls(rig,{[key]:target.toArray()},poseDragWeights,{targetProjection:{[key]:projection}});
  playing=false;stopMixer();for(const [name,value] of Object.entries(result.weightsByName))if(mesh.morphTargetDictionary?.[name]!==undefined)mesh.morphTargetInfluences![mesh.morphTargetDictionary[name]]=value;
  renderMorphs();positionFaceControls();status(`Мимика изменена: ${(LANDMARK_LABELS as any)[key]}. ${result.targetError>size*.025?'Достигнут предел выражений рига. ':''}Выберите кадр и нажмите «Поставить ключ».`);
 }

@@ -27,9 +27,17 @@ export interface FaceControlBuildOptions {
   mask?: ArrayLike<number>;
 }
 export interface FaceControlSolveOptions {
-  /** Dimensionless ridge strength toward the drag-start weights. Default 1e-4. */
+  /** Two mesh-local measurement rows per requested control. Dot products fit
+   * screen-plane displacement while freeing motion along the viewing ray.
+   * For world/skinning linear map A, pass A-transpose times the world rows. */
+  targetProjection?: Readonly<Record<string, readonly [FaceControlPoint, FaceControlPoint]>>;
+  /** Dimensionless ridge toward drag-start weights. Projected default .01,
+   * otherwise 1e-4 for full 3D landmark fitting. */
   regularization?: number;
-  /** Soft weight for unmentioned controls remaining at the prior pose. Default .1. */
+  /** Projected fitting uses a uniform coefficient prior so a weak channel is
+   * not almost unpenalized. Full 3D fitting keeps its column-scaled default. */
+  ridgeScale?: 'column' | 'uniform';
+  /** Soft hold of unmentioned controls. Projected default .01, otherwise .1. */
   holdWeight?: number;
   iterations?: number;
   /** Dimensionless projected-coordinate optimality tolerance. Default 1e-7. */
@@ -42,9 +50,10 @@ export interface FaceControlSolution {
   weights: Float32Array;
   weightsByName: Record<string, number>;
   positions: Record<string, [number, number, number]>;
-  /** Max Euclidean residual at explicitly requested controls, in mesh units. */
+  /** Max residual in each requested control's measurement space. With a
+   * projection this is screen-plane error, not the unconstrained depth error. */
   targetError: number;
-  /** Weighted RMS of 3D point distances over requested and soft-held controls. */
+  /** Weighted RMS of requested measurements and soft-held 3D controls. */
   rmsError: number;
   /** Solver optimality, distinct from whether a target lies inside the morph span. */
   converged: boolean;
@@ -159,18 +168,27 @@ export function solveFaceControls(
   priorWeights?: FaceControlWeights,
   options: FaceControlSolveOptions = {},
 ): FaceControlSolution {
-  const regularization = options.regularization ?? 1e-4, holdWeight = options.holdWeight ?? .1;
+  const projected = !!Object.keys(options.targetProjection ?? {}).length;
+  const regularization = options.regularization ?? (projected ? .01 : 1e-4), holdWeight = options.holdWeight ?? (projected ? .01 : .1);
+  const ridgeScale = options.ridgeScale ?? (projected ? 'uniform' : 'column');
   const maxIterations = options.iterations ?? 300, tolerance = options.tolerance ?? 1e-7;
   const targetTolerance = options.targetTolerance ?? Math.max(rig.scale, rig.matrixScale, 1e-12) * 1e-3;
   if (!Number.isFinite(regularization) || regularization < 0 || !Number.isFinite(holdWeight) || holdWeight < 0 ||
     !Number.isSafeInteger(maxIterations) || maxIterations < 1 || maxIterations > 10000 ||
-    !Number.isFinite(tolerance) || tolerance <= 0 || !Number.isFinite(targetTolerance) || targetTolerance < 0) {
+    !Number.isFinite(tolerance) || tolerance <= 0 || !Number.isFinite(targetTolerance) || targetTolerance < 0 ||
+    !['column','uniform'].includes(ridgeScale)) {
     throw new Error('Некорректные параметры управления лицом.');
   }
   const names = new Set(rig.controls.map(c => c.id));
   for (const [id, point] of Object.entries(targets)) {
     if (!names.has(id)) throw new Error(`Неизвестная управляющая точка «${id}».`);
     validPoint(point, `Некорректная цель управляющей точки «${id}».`);
+  }
+  for (const [id, axes] of Object.entries(options.targetProjection ?? {})) {
+    if (!Object.hasOwn(targets,id) || !Array.isArray(axes) || axes.length !== 2) throw new Error('Проекция должна относиться к запрошенной точке лица.');
+    for (const axis of axes) validPoint(axis,'Некорректная проекция управляющей точки.');
+    const [u,v]=axes, uu=u.reduce((sum,value)=>sum+value*value,0), vv=v.reduce((sum,value)=>sum+value*value,0), uv=u.reduce((sum,value,i)=>sum+value*v[i],0);
+    if (!Number.isFinite(uu*vv) || uu<=0 || vv<=0 || (uu*vv-uv*uv)/(uu*vv)<1e-8) throw new Error('Оси проекции управляющей точки должны быть независимыми.');
   }
   const prior = readWeights(rig, priorWeights), x = prior.slice();
   const priorPositions = evaluateFaceControls(rig, prior);
@@ -182,10 +200,18 @@ export function solveFaceControls(
   const requested = rig.controls.map(control => Object.hasOwn(targets, control.id));
   rig.controls.forEach((control, index) => {
     const target = requested[index] ? targets[control.id] : priorPositions[control.id];
+    const projection = requested[index] ? options.targetProjection?.[control.id] : undefined;
     for (let axis = 0; axis < 3; axis++) {
       const row = index * 3 + axis;
-      rowWeight[row] = requested[index] ? 1 : holdWeight;
-      residual[row] = (target[axis] - priorPositions[control.id][axis]) / unit;
+      rowWeight[row] = projection ? (axis<2 ? 1 : 0) : requested[index] ? 1 : holdWeight;
+      if (projection) {
+        const measurement = projection[axis];residual[row]=0;
+        for(let channel=0;channel<columns;channel++) {
+          let value=0;if(measurement)for(let k=0;k<3;k++)value+=measurement[k]*rig.matrix[(index*3+k)*columns+channel];
+          a[row*columns+channel]=value/unit;
+        }
+        if(measurement)for(let k=0;k<3;k++)residual[row]+=measurement[k]*(target[k]-priorPositions[control.id][k])/unit;
+      } else residual[row] = (target[axis] - priorPositions[control.id][axis]) / unit;
       if (!Number.isFinite(residual[row])) throw new Error('Цель управляющей точки слишком далеко от модели.');
     }
   });
@@ -204,7 +230,7 @@ export function solveFaceControls(
   const effectiveRidge = Math.max(regularization, 1e-10);
   for (let i = 0; i < columns; i++) {
     for (let j = 0; j < i; j++) normal[j * columns + i] = normal[i * columns + j];
-    normal[i * columns + i] += effectiveRidge * Math.max(norms[i], maxNorm * 1e-8);
+    normal[i * columns + i] += effectiveRidge * (ridgeScale==='uniform' ? maxNorm : Math.max(norms[i], maxNorm * 1e-8));
   }
   const rhs = new Float64Array(columns);
   for (let i = 0; i < columns; i++) {
@@ -282,7 +308,9 @@ export function solveFaceControls(
   rig.controls.forEach((control, index) => {
     const target = requested[index] ? targets[control.id] : priorPositions[control.id];
     const point = positions[control.id];
-    const distance = Math.hypot(point[0] - target[0], point[1] - target[1], point[2] - target[2]);
+    const delta=point.map((value,k)=>value-target[k]);
+    const projection=requested[index]?options.targetProjection?.[control.id]:undefined;
+    const distance = projection ? Math.hypot(...projection.map(axis=>axis.reduce((sum,value,k)=>sum+value*delta[k],0))) : Math.hypot(...delta);
     const weight = requested[index] ? 1 : holdWeight;
     if (requested[index]) targetError = Math.max(targetError, distance);
     sum += weight * distance * distance; totalWeight += weight;

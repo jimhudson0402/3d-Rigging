@@ -143,3 +143,43 @@ test('dense underdetermined 13-point/51-morph fitting converges and remains boun
   assert.ok(neutral.weights.every(v => v === 0));
   assert.equal(neutral.targetError, 0);
 });
+
+test('Projected pointer fitting permits natural depth motion without activating a cancellation morph', () => {
+  const rig=createFaceControlRig(new Float32Array([0,0,0]),null,{point:[0,0,0]},
+    {movement:new Float32Array([0,-1,-1]),depthCancellation:new Float32Array([0,0,1])});
+  const target={point:[0,-.5,0] as FaceControlPoint};
+  const fixedDepth=solveFaceControls(rig,target);
+  assert.ok(fixedDepth.weightsByName.depthCancellation>.49);
+  const projected=solveFaceControls(rig,target,undefined,{targetProjection:{point:[[1,0,0],[0,1,0]]}});
+  assert.ok(projected.weightsByName.movement>.49&&projected.weightsByName.movement<.5);
+  assert.equal(projected.weightsByName.depthCancellation,0);
+  assert.ok(projected.positions.point[2]<-.49,'The actual point is free to move in depth');
+  assert.ok(projected.targetError<.01,'Residual must measure the requested screen movement');
+  assert.ok(Math.hypot(...projected.weights)<Math.hypot(...fixedDepth.weights));
+});
+
+test('Uniform projected regularization prevents weak channels from saturating to cancel a strong movement',()=>{
+  const rig=createFaceControlRig(new Float32Array([0,0,0]),null,{point:[0,0,0]},
+    {strong:new Float32Array([0,-1,-1]),weak:new Float32Array([0,-.01,1])});
+  const target={point:[0,-.5,0] as FaceControlPoint},projection={point:[[1,0,0],[0,1,0]] as const};
+  const column=solveFaceControls(rig,target,undefined,{targetProjection:projection,ridgeScale:'column'});
+  const uniform=solveFaceControls(rig,target,undefined,{targetProjection:projection});
+  assert.ok(column.weightsByName.weak>.9);
+  assert.ok(uniform.weightsByName.weak<.01);
+  assert.ok(uniform.weightsByName.strong>.49&&uniform.targetError<.01);
+});
+
+test('Perspective measurement rows fit an oblique screen ray and preserve drag-start priors',()=>{
+  const rig=createFaceControlRig(new Float32Array([0,0,0]),null,{point:[0,0,0]},
+    {movement:new Float32Array([0,-1,-1])});
+  const target={point:[.3,-.48,0] as FaceControlPoint};
+  for(const factor of [1,7]) {
+    const projection={point:[[factor,0,-.5*factor],[0,factor,-.2*factor]] as const};
+    const result=solveFaceControls(rig,target,{movement:.2},{targetProjection:projection,regularization:1e-4});
+    near(result.weightsByName.movement,.6);
+    assert.ok(result.targetError<.001);
+    assert.ok(result.positions.point[2]<-.59);
+  }
+  assert.throws(()=>solveFaceControls(rig,target,undefined,{targetProjection:{point:[[1,0,0],[2,0,0]]}}),/независимыми/);
+  assert.throws(()=>solveFaceControls(rig,{},undefined,{targetProjection:{point:[[1,0,0],[0,1,0]]}}),/запрошенной/);
+});

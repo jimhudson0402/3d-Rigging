@@ -4,7 +4,7 @@ import { Matrix4, PerspectiveCamera, Quaternion, Vector3 } from 'three';
 import { FACE_MARKER_CATALOG, canonicalTemplateVertex, alignPoints, constellationResidual, buildAutomaticAnchors } from '../app/rig/face-landmarks.ts';
 import { prepareLandmarkInput, decodeLandmarkOutputs, landmarkCropCandidates, projectLandmarks, chooseDetectionViews, faceImageDetail, type FaceImage } from '../app/rig/face-detection.ts';
 
-test('Exactly thirteen original MediaPipe/catalog/ICT anchors with anatomical sides', () => {
+test('Exactly thirteen original MediaPipe/catalog/ICT anchors retain upstream internal IDs', () => {
   assert.deepEqual(FACE_MARKER_CATALOG.map(m => m.mediapipeIndex), [1,152,33,263,133,362,61,291,13,14,105,334,10]);
   assert.deepEqual(FACE_MARKER_CATALOG.map(m => m.templateVertex), [4841,961,2798,557,3585,1370,6156,5651,5829,5945,2590,349,2138]);
   assert.equal(FACE_MARKER_CATALOG.find(m => m.mediapipeIndex === 33)?.id, 'eyeOuterRight');

@@ -1,6 +1,7 @@
 /** QtMeshEditor 3.77.0 FaceRigLandmarks.cpp / FaceRigAlign.cpp / FaceCapPose.cpp.
  * Copyright (c) 2012-2023 QtMeshEditor, MIT. See third_party/QtMeshEditor-LICENSE.txt.
- * The 13 editable anchors are NOT the 478 detector outputs. Sides are anatomical.
+ * The 13 editable anchors are NOT the 478 detector outputs. Internal IDs retain
+ * the upstream MediaPipe convention; display sides follow the actual ARKit shapes.
  */
 import { Quaternion, Vector3 } from 'three';
 export type Point3 = [number, number, number];
@@ -8,16 +9,16 @@ export interface FaceMarkerDefinition { id: string; label: string; mediapipeInde
 export const FACE_MARKER_CATALOG: readonly FaceMarkerDefinition[] = [
   { id: 'nose', label: 'Кончик носа', mediapipeIndex: 1, templateVertex: 4841 },
   { id: 'chin', label: 'Подбородок', mediapipeIndex: 152, templateVertex: 961 },
-  { id: 'eyeOuterRight', label: 'Правый глаз — внешний угол', mediapipeIndex: 33, templateVertex: 2798 },
-  { id: 'eyeOuterLeft', label: 'Левый глаз — внешний угол', mediapipeIndex: 263, templateVertex: 557 },
-  { id: 'eyeInnerRight', label: 'Правый глаз — внутренний угол', mediapipeIndex: 133, templateVertex: 3585 },
-  { id: 'eyeInnerLeft', label: 'Левый глаз — внутренний угол', mediapipeIndex: 362, templateVertex: 1370 },
-  { id: 'mouthRight', label: 'Правый угол рта', mediapipeIndex: 61, templateVertex: 6156 },
-  { id: 'mouthLeft', label: 'Левый угол рта', mediapipeIndex: 291, templateVertex: 5651 },
+  { id: 'eyeOuterRight', label: 'Левый глаз — внешний угол', mediapipeIndex: 33, templateVertex: 2798 },
+  { id: 'eyeOuterLeft', label: 'Правый глаз — внешний угол', mediapipeIndex: 263, templateVertex: 557 },
+  { id: 'eyeInnerRight', label: 'Левый глаз — внутренний угол', mediapipeIndex: 133, templateVertex: 3585 },
+  { id: 'eyeInnerLeft', label: 'Правый глаз — внутренний угол', mediapipeIndex: 362, templateVertex: 1370 },
+  { id: 'mouthRight', label: 'Левый угол рта', mediapipeIndex: 61, templateVertex: 6156 },
+  { id: 'mouthLeft', label: 'Правый угол рта', mediapipeIndex: 291, templateVertex: 5651 },
   { id: 'upperLip', label: 'Верхняя губа', mediapipeIndex: 13, templateVertex: 5829 },
   { id: 'lowerLip', label: 'Нижняя губа', mediapipeIndex: 14, templateVertex: 5945 },
-  { id: 'browRight', label: 'Правая бровь', mediapipeIndex: 105, templateVertex: 2590 },
-  { id: 'browLeft', label: 'Левая бровь', mediapipeIndex: 334, templateVertex: 349 },
+  { id: 'browRight', label: 'Левая бровь', mediapipeIndex: 105, templateVertex: 2590 },
+  { id: 'browLeft', label: 'Правая бровь', mediapipeIndex: 334, templateVertex: 349 },
   { id: 'forehead', label: 'Лоб', mediapipeIndex: 10, templateVertex: 2138 },
 ];
 export const FACE_MARKER_LABELS = Object.fromEntries(FACE_MARKER_CATALOG.map(m => [m.id, m.label]));

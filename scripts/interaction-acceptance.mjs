@@ -194,6 +194,7 @@ try {
   report.checks.markerPickDrag={old:seeded.landmarks.nose,new:moved.landmarks.nose,onMeshSurface:markerOnSurface};await snap('marker-dragged');
 
   // This regression verifies an actual native job's start/cancel lifecycle.
+  // done=0 is the helper's validated startup callback, not a completed fit level.
   // Its deliberately partial painted ROI is not a valid quality acceptance
   // fixture. Full successful 51-shape solves are mandatory in the separate
   // native-face-acceptance and native full-workflow suites.
@@ -203,7 +204,7 @@ try {
   await page.waitForFunction(()=>window.__interactionNativeProgress.length>0,null,{timeout:60000});
   const started=await state();assert.equal(started.tool,'landmark','starting face rig exits painting');sameMask(moved,started,'native job start preserves mask');
   const actualProgress=await page.evaluate(()=>window.__interactionNativeProgress.slice());
-  assert.ok(actualProgress.some(p=>Number.isFinite(p.done)&&p.total>0),'original helper emitted actual progress');
+  assert.ok(actualProgress.some(p=>Number.isFinite(p.done)&&p.total>0),'native worker emitted actual startup or fitting progress');
   await page.locator('#cancel').click();
   await page.locator('.toast').filter({hasText:'Расчёт отменён'}).waitFor({state:'visible'});
   await page.waitForFunction(()=>document.querySelector('#progress').hidden);
@@ -215,6 +216,6 @@ try {
   report.checks.rigExitsPaint={nativeProgress:actualProgress,cancelled:true,noPartialMorphs:true,navigationResumed:true};
   assert.equal(report.errors.length,0,'renderer exceptions');
   report.passed=true;
-} catch(error){report.failure=error.stack;try{if(page){const file='interaction-failure.png';await page.screenshot({path:path.join(validation,file)});report.screenshots.push(file);report.lastState=await page.evaluate(()=>{const s=window.rigEditor?.interaction;return s?{...s,mask:{length:s.mask.length,selected:s.mask.filter(x=>x>0).length}}:null;});}}catch{}}
+} catch(error){report.failure=error.stack;try{if(page){const file='interaction-failure.png';await page.screenshot({path:path.join(validation,file)});report.screenshots.push(file);report.lastState=await page.evaluate(()=>{const s=window.rigEditor?.interaction;return s?{...s,mask:{length:s.mask.length,selected:s.mask.filter(x=>x>0).length},nativeProgress:window.__interactionNativeProgress??[],progressHidden:document.querySelector('#progress')?.hidden,progressLabel:document.querySelector('#progress-label')?.textContent,toasts:[...document.querySelectorAll('.toast')].map(e=>e.textContent)}:null;});}}catch{}}
 finally {await fs.writeFile(path.join(validation,'interaction-acceptance.json'),JSON.stringify(report,null,2));await application?.close();await browser?.close();console.log(JSON.stringify(report,null,2));}
 if(!report.passed)process.exitCode=1;

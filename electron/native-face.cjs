@@ -6,8 +6,9 @@ const path=require('node:path');
 function createNativeFace({resourceRoot,developmentRoot,onProgress=()=>{}}){
  const nativeRoot=resourceRoot||path.join(developmentRoot,'native','facerig','build');
  const models=resourceRoot?path.join(resourceRoot,'models'):path.join(developmentRoot,'models');
- const helperName=!resourceRoot&&process.env.RIG_FACE_SOLVER==='direct'?'qtmesh-facerig-direct':'qtmesh-facerig';
- const executable=path.join(nativeRoot,helperName+(process.platform==='win32'?'.exe':''));
+ // The primary helper already uses the verified direct solver. Old development
+ // aliases must not silently launch an obsolete pre-correction binary.
+ const executable=path.join(nativeRoot,'qtmesh-facerig'+(process.platform==='win32'?'.exe':''));
  const template=path.join(models,'arkit_template.bin');
  let running=null,templateInfo=null,sessionPromise=null,cancelGeneration=0;
  async function requireFile(file,label){try{await fs.access(file);}catch{throw new Error(`В сборке отсутствует ${label}. Переустановите полный архив приложения.`);}}

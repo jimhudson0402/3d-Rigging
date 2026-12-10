@@ -124,7 +124,7 @@ async function morphState(){return page.evaluate(()=>{const m=window.rigEditor.m
 async function input(id,value){await page.locator('#'+id).fill(String(value));await page.locator('#'+id).press('Tab');}
 async function drag(a,b,button='left',steps=16){await page.mouse.move(a.x,a.y);await page.mouse.down({button});await page.mouse.move(b.x,b.y,{steps});await page.mouse.up({button});await page.waitForTimeout(200);}
 async function openFile(button,file){await application.evaluate(({dialog},file)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]});},file);await page.locator('#'+button).click();}
-async function saveFile(button,file){await fs.rm(file,{force:true});await application.evaluate(({dialog},file)=>{dialog.showSaveDialog=async()=>({canceled:false,filePath:file});},file);await page.locator('#'+button).click();await page.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('Сохранено:'),null,{timeout:120000});assert.ok((await fs.stat(file)).size>1000);}
+async function saveFile(button,file){await fs.rm(file,{force:true});await application.evaluate(({dialog},file)=>{dialog.showSaveDialog=async()=>({canceled:false,filePath:file});},file);await page.locator('#'+button).click();await page.waitForFunction(name=>{const text=document.querySelector('#status').textContent;return text.startsWith('Сохранено:')&&text.includes(name);},path.basename(file),{timeout:120000});assert.ok((await fs.stat(file)).size>1000);}
 async function waitOperation(label,limit=5400000){
   const start=performance.now();let previous='';
   // The actual click has already happened; wait briefly for asynchronous UI work.
@@ -159,7 +159,7 @@ try {
   page.on('dialog',async dialog=>{report.errors.push(dialog.message());await dialog.accept();});
   await page.waitForFunction(()=>window.rigEditor?.interaction);
   recorder=await startRecording();
-  heartbeat=setInterval(()=>console.log(`face workflow running ${new Date().toISOString()} (${report.progress.at(-1)?.text||'UI checks'})`),15000);
+  heartbeat=setInterval(()=>console.log(`face workflow running ${new Date().toISOString()} (${recordStage}${recordStage==='Расчёт'?' · '+(report.progress.at(-1)?.text||''):''})`),15000);
   await openFile('open',model);await page.waitForFunction(()=>window.rigEditor.meshes.length===1);
   assert.equal((await morphState()).names.length,0);
   await page.locator('#front').click();await shot('neutral-input');
