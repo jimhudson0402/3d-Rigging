@@ -70,3 +70,23 @@ test('Automatic anchors require twenty real pairs and reject inconsistent layout
  const bad={...u,points:u.points.map((p,i)=>i===1?[100,3,3] as [number,number,number]:p)};
  assert.equal(buildAutomaticAnchors(template,t,bad).rejected,true);
 });
+
+test('Dense surface correspondences transport vertex-snap offsets through a nonidentity similarity',()=>{
+ const vertices:[number,number,number][]=Array.from({length:24},(_,i)=>[i%6,Math.floor(i/6),.2*Math.sin(i)]);
+ const hits=vertices.map((p,i)=>[p[0]+.06+(i%3)*.06,p[1]+.04*((i%4)-1.5),p[2]-.03*(i%5)] as [number,number,number]);
+ const rotation=new Quaternion().setFromAxisAngle(new Vector3(1,2,-1).normalize(),.63),translation=new Vector3(12,-7,4);
+ const transform=(p:[number,number,number])=>new Vector3(...p).applyQuaternion(rotation).multiplyScalar(2.3).add(translation);
+ const valid=new Uint8Array(hits.length).fill(1),template={points:hits,valid,ok:true,confidence:1};
+ const user={...template,points:hits.map(p=>transform(p).toArray() as [number,number,number])};
+ const result=buildAutomaticAnchors(vertices.flat(),template,user);
+ assert.equal(result.anchors.length,24);assert.equal(result.calibrationApplied,true);assert.equal(result.rejected,false);
+ assert.ok(result.rawResidual>.01&&result.rawResidual<.15,'uncalibrated surface hits impose a measurable false vertex offset');
+ assert.ok(result.residual<1e-10);
+ result.anchors.forEach((anchor,i)=>{
+  assert.equal(anchor.tmplVertex,i,'keep the actual nearest-template correspondence');
+  assert.ok(new Vector3(...anchor.target).distanceTo(transform(vertices[i]))<1e-10,'target must correspond to the snapped vertex, not the nearby detected hit');
+ });
+ const inconsistent={...user,points:user.points.map((p,i)=>i===4?[300,-100,55] as [number,number,number]:p)};
+ const rejected=buildAutomaticAnchors(vertices.flat(),template,inconsistent);
+ assert.equal(rejected.rejected,true);assert.equal(rejected.anchors.length,0);assert.equal(rejected.calibrationApplied,false,'raw gate must reject before any calibration can hide a bad constellation');
+});

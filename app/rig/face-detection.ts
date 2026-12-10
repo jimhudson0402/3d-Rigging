@@ -2,7 +2,7 @@
  * Copyright (c) 2012-2023 QtMeshEditor, MIT. See third_party/QtMeshEditor-LICENSE.txt.
  * Inference is injected so the renderer does not import Node or download models.
  */
-import { Camera, Matrix4, Vector3 } from 'three';
+import { Camera, Matrix4, Triangle, Vector3 } from 'three';
 import { FACE_MARKER_CATALOG, ICT_TEMPLATE_VERTEX_COUNT, pointAt, type FaceMarker, type Point3, type SurfaceLandmarks } from './face-landmarks';
 export interface FaceImage { width: number; height: number; data: Uint8Array | Uint8ClampedArray; channels?: 3 | 4 }
 export interface Crop { ox: number; oy: number; side: number }
@@ -146,13 +146,29 @@ export async function detectMeshLandmarks(options: MeshDetectionOptions): Promis
   if (look && new Vector3(...look).lengthSq() > 0) { const face = new Vector3(...look).negate().transformDirection(matrix.clone().invert()); out.faceDirLocal = face.toArray() as Point3; out.faceDirValid = true; }
   return { ...out, attempts: ranked.attempts, presenceLogit: ranked.detection.presenceLogit };
 }
-/** Original manual defaults: canonical template proportions, cardinal facing,
- * then ray-snap depth to the selected head surface. Not detector results. */
+/** Project a 3D seed to the closest selected surface, preserving a seed that
+ * already lies on it. A front ray would jump from an eyelid to an overlapping
+ * eye surface even when the proportional seed is already correct. */
+export function closestSurfacePoint(target: Point3, vertices: ArrayLike<number>, indices: ArrayLike<number>): Point3 | null {
+  const query = new Vector3(...target), triangle = new Triangle(), hit = new Vector3(), normal = new Vector3(); let best = Infinity, result: Point3 | null = null;
+  for (let f = 0; f + 2 < indices.length; f += 3) {
+    const ia = indices[f], ib = indices[f + 1], ic = indices[f + 2];
+    if ([ia, ib, ic].some(i => !Number.isInteger(i) || i < 0 || i * 3 + 2 >= vertices.length)) continue;
+    triangle.a.fromArray(vertices, ia * 3); triangle.b.fromArray(vertices, ib * 3); triangle.c.fromArray(vertices, ic * 3);
+    if (triangle.getNormal(normal).lengthSq() === 0) continue;
+    triangle.closestPointToPoint(query, hit); const distance = hit.distanceToSquared(query);
+    if (Number.isFinite(distance) && distance < best) { best = distance; result = hit.toArray() as Point3; }
+  }
+  return result;
+}
+/** Canonical template proportions and cardinal facing provide manual defaults.
+ * Closest-surface projection retains their 3D depth across overlapping layers.
+ * These are initial manual landmarks, not detector results. */
 export function seedProportionalMarkers(template: ArrayLike<number>, user: ArrayLike<number>, indices: ArrayLike<number>, faceDirection: Point3 = [0, 0, 1]): FaceMarker[] {
   if (template.length !== ICT_TEMPLATE_VERTEX_COUNT * 3 || user.length < 9) throw new Error('Для исходных ориентиров нужен оригинальный шаблон ICT и область головы.');
   const [fx, , fz] = faceDirection, yaw = Math.abs(fz) >= Math.abs(fx) ? (fz >= 0 ? 0 : 1) : fx >= 0 ? 2 : 3;
   const rotate = (p: Point3): Point3 => yaw === 1 ? [-p[0], p[1], -p[2]] : yaw === 2 ? [p[2], p[1], -p[0]] : yaw === 3 ? [-p[2], p[1], p[0]] : p;
   const bounds = (v: ArrayLike<number>, rotated: boolean) => { const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity]; for (let i = 0; i + 2 < v.length; i += 3) { const p = rotated ? rotate(pointAt(v, i / 3)) : pointAt(v, i / 3); for (let k = 0; k < 3; k++) { min[k] = Math.min(min[k], p[k]); max[k] = Math.max(max[k], p[k]); } } return { min, max }; };
-  const tb = bounds(template, true), ub = bounds(user, false), depth = yaw <= 1 ? 2 : 0, sign = yaw === 0 || yaw === 2 ? 1 : -1, margin = .25 * (ub.max[depth] - ub.min[depth]);
-  return FACE_MARKER_CATALOG.map(m => { const p = rotate(pointAt(template, m.templateVertex)); const target = p.map((v, k) => ub.min[k] + (tb.max[k] - tb.min[k] > 1e-6 ? (v - tb.min[k]) / (tb.max[k] - tb.min[k]) : .5) * (ub.max[k] - ub.min[k])) as Point3; const origin = new Vector3(...target), dir = new Vector3(); origin.setComponent(depth, sign > 0 ? ub.max[depth] + margin : ub.min[depth] - margin); dir.setComponent(depth, -sign); return { ...m, userPos: raySurface(origin, dir, user, indices) ?? target, placed: true }; });
+  const tb = bounds(template, true), ub = bounds(user, false);
+  return FACE_MARKER_CATALOG.map(m => { const p = rotate(pointAt(template, m.templateVertex)); const target = p.map((v, k) => ub.min[k] + (tb.max[k] - tb.min[k] > 1e-6 ? (v - tb.min[k]) / (tb.max[k] - tb.min[k]) : .5) * (ub.max[k] - ub.min[k])) as Point3; return { ...m, userPos: closestSurfacePoint(target, user, indices) ?? target, placed: true }; });
 }

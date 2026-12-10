@@ -57,7 +57,11 @@ export async function detectFaceOnSurface(mesh:T.Mesh,mask:Float32Array,material
    geometry.setDrawRange(mesh.geometry.drawRange.start,mesh.geometry.drawRange.count);
   }
   if(!geometry.getAttribute('normal'))geometry.computeVertexNormals();
-  const shaded=(Array.isArray(source)?source:[source]).map(mat=>{const clone=mat.clone();if('vertexColors'in clone)(clone as T.MeshStandardMaterial).vertexColors=false;temporaryMaterials.push(clone);return clone;});
+  // Detection preprocessing uses the same two-sided surface convention for
+  // template and user as the ray projector. Material culling differences alone
+  // can move real ONNX landmarks across nearby eyelid/nose surface sheets.
+  // This is an explicit adapter correction; original viewport materials stay intact.
+  const shaded=(Array.isArray(source)?source:[source]).map(mat=>{const clone=mat.clone();clone.side=T.DoubleSide;if('vertexColors'in clone)(clone as T.MeshStandardMaterial).vertexColors=false;temporaryMaterials.push(clone);return clone;});
   const shadedMaterials=Array.isArray(source)?shaded:shaded[0];
   const model=new T.Mesh(geometry,shadedMaterials);model.matrixAutoUpdate=false;model.matrix.copy(world);model.frustumCulled=false;
   // Match upstream deterministic neutral ambient + camera-facing key light.
@@ -88,7 +92,7 @@ export async function detectFaceOnSurface(mesh:T.Mesh,mask:Float32Array,material
   const markers=seeded.confident?seeded.markers:defaults;
   const paired=[];for(let i=0;i<Math.min(templateDetection.points.length,userDetection.points.length);i++){if(!templateDetection.valid[i]||!userDetection.valid[i])continue;const templateVertex=nearestVertex(template.positions,templateDetection.points[i]);paired.push({mediaPipeIndex:i,templateVertex,templatePosition:pointAt(template.positions,templateVertex),templateDetectionPoint:templateDetection.points[i],userPosition:userDetection.points[i]});}
   const describe=(d:typeof userDetection)=>({...d,valid:Array.from(d.valid),validCount:Array.from(d.valid).filter(Boolean).length,totalCount:d.points.length,chosen:d.attempts.filter(a=>a.presenceLogit!==undefined).sort((a,b)=>b.presenceLogit!-a.presenceLogit!)[0]??null});
-  const diagnostics={template:describe(templateDetection),user:describe(userDetection),paired,denseResidual:automatic.residual,denseAccepted:automatic.anchors.length,markerResidual:seeded.residual,markerConfident:seeded.confident,seededMarkers:seeded.markers,defaults,...(debug?{captures,inferences}:{})};
+  const diagnostics={template:describe(templateDetection),user:describe(userDetection),paired,denseResidual:automatic.residual,denseRawResidual:automatic.rawResidual,denseCalibrationApplied:automatic.calibrationApplied,denseAccepted:automatic.anchors.length,markerResidual:seeded.residual,markerConfident:seeded.confident,seededMarkers:seeded.markers,defaults,...(debug?{captures,inferences}:{})};
   if(debug)globalThis.dispatchEvent(new CustomEvent('astra-face-detection-diagnostics',{detail:diagnostics}));
   return {diagnostics,landmarks:Object.fromEntries(markers.filter(m=>m.placed).map(m=>[m.id,m.userPos])),anchors:automatic.anchors,confident:seeded.confident,detected:userDetection.points.length,valid:Array.from(userDetection.valid).filter(Boolean).length,faceDir:userDetection.faceDirLocal??[0,0,1],residual:automatic.residual};
  }finally{target.dispose();geometries.forEach(g=>g.dispose());temporaryMaterials.forEach(m=>m.dispose());renderer.dispose();}

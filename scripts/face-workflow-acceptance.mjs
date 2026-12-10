@@ -201,8 +201,10 @@ try {
     recordStage='Ручные ориентиры';
     const seeded=(await state()).landmarks;
     report.checks.manualLandmarks={method:'Actual mask/proportional UI button, no injected anchors',points:Object.fromEntries(Object.entries(seeded).map(([name,p])=>[name,{actual:p,publisher:manualReference[name],distance:Math.hypot(...p.map((v,i)=>v-manualReference[name][i]))}]))};
+    report.checks.manualLandmarks.maximumCanonicalDisplacement=Math.max(...Object.values(report.checks.manualLandmarks.points).map(p=>p.distance));
     report.checks.automaticDetection={executed:false,reason:'Separate explicitly manual13 workflow. Does not pass or replace automatic478 acceptance.'};
     await shot('manual-landmarks');
+    assert.ok(report.checks.manualLandmarks.maximumCanonicalDisplacement<1e-4,'manual defaults must preserve existing canonical surface points on the identical template');
   }
   // Keep the actual UI-created anchors of the selected workflow. No injected
   // fixture anchors or native results are allowed in this calculation.

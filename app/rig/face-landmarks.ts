@@ -89,18 +89,43 @@ export function anchorsFromMarkers(markers: FaceMarker[], template: ArrayLike<nu
   const normal = build(false), swapped = build(true), rn = residual(normal), rs = residual(swapped), mirrored = rs < .5 * rn;
   return { anchors: mirrored ? swapped : normal, mirrored, residual: mirrored ? rs : rn };
 }
-/** Pair every actually detected MediaPipe index. Never inflate 13 manual anchors to 478. */
-export function buildAutomaticAnchors(template: ArrayLike<number>, templateDetection: SurfaceLandmarks, userDetection: SurfaceLandmarks): { anchors: FaceAnchor[]; residual: number; rejected: boolean } {
-  if (!templateDetection.ok || !userDetection.ok) return { anchors: [], residual: 1e9, rejected: true };
+/** Pair every actually detected MediaPipe index. Never inflate 13 manual anchors to 478.
+ * Calibration adapts the original 13-marker detector-bias transport to dense
+ * pairs: snapping the template hit to a vertex must also transport that offset
+ * to the user target. Otherwise even corresponding surfaces impose a false warp.
+ * Both the original raw gate and the calibrated gate remain strict < .15.
+ */
+export function buildAutomaticAnchors(template: ArrayLike<number>, templateDetection: SurfaceLandmarks, userDetection: SurfaceLandmarks): { anchors: FaceAnchor[]; residual: number; rawResidual: number; rejected: boolean; calibrationApplied: boolean } {
+  const reject = (residual = 1e9, rawResidual = residual, calibrationApplied = false) => ({ anchors: [] as FaceAnchor[], residual, rawResidual, rejected: true, calibrationApplied });
+  if (!templateDetection.ok || !userDetection.ok) return reject();
   const anchors: FaceAnchor[] = [];
+  const detectedTemplate: Point3[] = [], detectedUser: Point3[] = [];
   for (let i = 0; i < Math.min(templateDetection.points.length, userDetection.points.length); i++) {
     if (!templateDetection.valid[i] || !userDetection.valid[i]) continue;
     const v = nearestVertex(template, templateDetection.points[i]);
-    if (v >= 0 && finite(userDetection.points[i])) anchors.push({ tmplVertex: v, target: [...userDetection.points[i]] });
+    if (v >= 0 && finite(templateDetection.points[i]) && finite(userDetection.points[i])) {
+      anchors.push({ tmplVertex: v, target: [...userDetection.points[i]] });
+      detectedTemplate.push(templateDetection.points[i]); detectedUser.push(userDetection.points[i]);
+    }
   }
-  if (anchors.length < 20) return { anchors: [], residual: 1e9, rejected: true };
-  const residual = constellationResidual(anchors.map(a => pointAt(template, a.tmplVertex)), anchors.map(a => a.target));
-  return { anchors: residual < .15 ? anchors : [], residual, rejected: residual >= .15 };
+  if (anchors.length < 20) return reject();
+  const vertices = anchors.map(a => pointAt(template, a.tmplVertex));
+  const rawResidual = constellationResidual(vertices, detectedUser);
+  if (!(rawResidual < .15)) return reject(rawResidual);
+  const fit = alignPoints(detectedTemplate, detectedUser);
+  const centroid = (points: Point3[]) => points.reduce((c, p) => c.map((v, k) => v + p[k] / points.length) as Point3, [0, 0, 0] as Point3);
+  const ct = centroid(detectedTemplate), cu = centroid(detectedUser);
+  const templateSpread = detectedTemplate.reduce((sum, p) => sum + distance(p, ct), 0);
+  const userSpread = detectedUser.reduce((sum, p) => sum + distance(p, cu), 0);
+  const ratio = userSpread / templateSpread;
+  if (!fit.ok || !(templateSpread > 1e-9) || !Number.isFinite(ratio) || ratio <= 0) return reject(rawResidual);
+  const calibrated = anchors.map((anchor, i) => {
+    const bias = new Vector3(...detectedTemplate[i]).sub(new Vector3(...vertices[i])).applyQuaternion(fit.quaternion).multiplyScalar(ratio);
+    return { tmplVertex: anchor.tmplVertex, target: new Vector3(...anchor.target).sub(bias).toArray() as Point3 };
+  });
+  const residual = constellationResidual(vertices, calibrated.map(a => a.target));
+  if (!(residual < .15)) return reject(residual, rawResidual, true);
+  return { anchors: calibrated, residual, rawResidual, rejected: false, calibrationApplied: true };
 }
 /** Symmetry correction on template detections used for 13-marker seeding only. */
 export function symmetricTemplateMarkers(detection: SurfaceLandmarks): Map<number, Point3> {
