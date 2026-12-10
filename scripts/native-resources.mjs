@@ -166,7 +166,7 @@ export async function prepareSkinTokensResources(root, platform, destination) {
   await mkdir(path.join(destination, 'licenses'), { recursive: true });
   await cp(path.join(source, 'vendor', 'QtMeshEditor', 'License'), path.join(destination, 'licenses', 'QtMeshEditor-MIT.txt'));
   await cp(path.join(root, 'native', 'facerig', 'vendor', 'nlohmann', 'LICENSE.MIT'), path.join(destination, 'licenses', 'nlohmann-MIT.txt'));
-  await cp(path.join(root, 'models', 'skintokens', 'licenses'), path.join(destination, 'licenses', 'models'), { recursive: true });
+  await cp(path.join(root, 'third_party', 'skintokens'), path.join(destination, 'licenses', 'models'), { recursive: true });
   await cp(path.join(root, 'third_party', 'onnxruntime'), path.join(destination, 'licenses', 'onnxruntime'), { recursive: true });
   const manifest = { platform, arch: 'x64', helper: { file, bytes: bytes.length, sha256: digest(bytes) }, onnxRuntime, modelWeightsBundled: false };
   await writeFile(path.join(destination, 'manifest.json'), JSON.stringify(manifest, null, 2));
