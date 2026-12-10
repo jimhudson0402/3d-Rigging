@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  RELEASE_TAG: v0.1.0-preview.2
+  RELEASE_TAG: v0.1.1-preview.1
 
 jobs:
   windows:
@@ -72,6 +72,26 @@ jobs:
           if ($report.platform -ne 'win32' -or !$report.windowsExecuted -or !$report.sceneReopened -or $report.boneCount -ne 19 -or $report.savedGlbMagic -ne 'glTF' -or $report.errors.Count -ne 0) {
             throw 'The packaged Windows smoke check did not validate the required workflow.'
           }
+      - name: Verify face editing through real Windows pointer interactions
+        env:
+          RIG_SOFTWARE_RENDERING: '1'
+          RIG_URL: ''
+          RIG_INTERACTION_FILE: ''
+        run: |
+          $env:RIG_EXECUTABLE = Join-Path $env:GITHUB_WORKSPACE 'release/MasterRig-win32-x64/MasterRig.exe'
+          node scripts/interaction-acceptance.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $report = Get-Content -Raw validation/interaction-acceptance.json | ConvertFrom-Json
+          if (!$report.passed -or $report.platform -ne 'win32' -or !$report.windowsExecuted -or $report.errors.Count -ne 0) {
+            throw 'The packaged Windows face interaction regression did not pass.'
+          }
+          $requiredChecks = @('brushOutline', 'repeatedMaskOverlay', 'textureAndSurfaceDetail', 'middleRotateNoPaint', 'rightPanNoPaint', 'wheelZoomNoPaint', 'middleDragBlurCleanup', 'paintToggleOff', 'escapeExitsPaint', 'explicitSelection', 'pointerCancelCleanup', 'blurCleanup', 'defaultsExitPaint', 'markerPickDrag', 'rigExitsPaint')
+          foreach ($check in $requiredChecks) {
+            if (!$report.checks.$check) { throw "Missing or failed face interaction check: $check" }
+          }
+          if ($report.executable -ne $env:RIG_EXECUTABLE -or !$report.fixture.projectOwned -or $report.fixture.userAsset) {
+            throw 'The interaction check must use the packaged executable and project-owned fixture.'
+          }
       - name: Upload to the existing draft without publishing
         env:
           GH_TOKEN: ${{ github.token }}
@@ -87,5 +107,7 @@ jobs:
             release/MasterRig-win32-x64.zip.sha256 `
             validation/windows-package.json `
             validation/electron-packaged-smoke.json `
-            validation/ci-smoke-fixture.json
+            validation/interaction-acceptance.json `
+            validation/ci-smoke-fixture.json `
+            docs/qa-computer-use.md
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

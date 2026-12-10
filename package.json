@@ -1,6 +1,6 @@
 {
   "name": "astra-rig-editor",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Локальный редактор ригов и анимации",
   "private": true,
   "type": "module",
