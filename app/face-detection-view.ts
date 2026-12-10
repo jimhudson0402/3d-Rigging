@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {detectMeshLandmarks,seedProportionalMarkers,type FaceInference} from './rig/face-detection';
-import {buildAutomaticAnchors,seedDetectedMarkers,type Point3} from './rig/face-landmarks';
+import {buildAutomaticAnchors,seedDetectedMarkers,nearestVertex,pointAt,type Point3} from './rig/face-landmarks';
 export interface FaceTemplate {positions:number[];indices:number[];shapeNames:string[];vertexCount:number;shapeCount:number;}
 export function faceTriangles(mesh:T.Mesh,mask:ArrayLike<number>):Uint32Array{
  const index=mesh.geometry.index, p=mesh.geometry.attributes.position, out:number[]=[];
@@ -41,13 +41,20 @@ export async function detectFaceOnSurface(mesh:T.Mesh,mask:Float32Array,material
  const target=new T.WebGLRenderTarget(512,512);target.texture.colorSpace=T.SRGBColorSpace;
  const geometries:T.BufferGeometry[]=[], temporaryMaterials:T.Material[]=[];
  const region=compactFaceRegion(mesh,mask);
+ const debug=Boolean((globalThis as any).__ASTRA_FACE_DIAGNOSTICS__),captures:any[]=[],inferences:any[]=[];
+ const encode=(data:Uint8Array,width:number,height:number)=>{const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;canvas.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(data),width,height),0,0);return canvas.toDataURL('image/png');};
  async function detect(positions:ArrayLike<number>,indices:ArrayLike<number>,world:T.Matrix4,source:T.Material|T.Material[],isTemplate:boolean){
-  const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.Float32BufferAttribute(Array.from(positions),3));geometry.setIndex(Array.from(indices));geometries.push(geometry);
-  if(!isTemplate){
-   // Preserve all UV channels, source normals and tangents; omit live mask
-   // colours and skin attributes because these captures use rest geometry.
-   for(const name of ['normal','tangent','uv','uv1','uv2','uv3']){const attr=mesh.geometry.getAttribute(name);if(!attr)continue;const values:number[]=[];for(const v of region.sourceVertices)for(let k=0;k<attr.itemSize;k++)values.push(attr.getComponent(v,k));geometry.setAttribute(name,new T.Float32BufferAttribute(values,attr.itemSize));}
-   for(const group of region.groups)geometry.addGroup(group.start,group.count,group.materialIndex);
+  const geometry=new T.BufferGeometry();geometries.push(geometry);
+  if(isTemplate){geometry.setAttribute('position',new T.Float32BufferAttribute(Array.from(positions),3));geometry.setIndex(Array.from(indices));}
+  else{
+   // Upstream renders the WHOLE entity, merely focusing its camera on localV.
+   // Cutting the render to the paint mask removes eyeballs/hood and presents
+   // a jagged face cutout to the photographic detector. Projection below still
+   // intersects only the supplied ROI localV/localF, as in the original code.
+   for(const name of ['position','normal','tangent','uv','uv1','uv2','uv3']){const attr=mesh.geometry.getAttribute(name);if(attr)geometry.setAttribute(name,attr.clone());}
+   if(mesh.geometry.index)geometry.setIndex(mesh.geometry.index.clone());
+   for(const group of mesh.geometry.groups)geometry.addGroup(group.start,group.count,group.materialIndex);
+   geometry.setDrawRange(mesh.geometry.drawRange.start,mesh.geometry.drawRange.count);
   }
   if(!geometry.getAttribute('normal'))geometry.computeVertexNormals();
   const shaded=(Array.isArray(source)?source:[source]).map(mat=>{const clone=mat.clone();if('vertexColors'in clone)(clone as T.MeshStandardMaterial).vertexColors=false;temporaryMaterials.push(clone);return clone;});
@@ -57,12 +64,16 @@ export async function detectFaceOnSurface(mesh:T.Mesh,mask:Float32Array,material
   const scene=new T.Scene();scene.background=new T.Color(0);scene.add(model,new T.AmbientLight(0xffffff,.35));const light=new T.DirectionalLight(0xffffff,.65);scene.add(light,light.target);
   const bounds=new T.Box3();for(const index of Array.from(indices))bounds.expandByPoint(new T.Vector3().fromArray(positions,index*3).applyMatrix4(world));const center=bounds.getCenter(new T.Vector3()),radius=Math.max(bounds.getSize(new T.Vector3()).length()/2,1e-6),dist=radius/Math.sin(Math.PI/8)*1.15;
   const depth=createFaceDepthMaterial();temporaryMaterials.push(depth);
-  return detectMeshLandmarks({positions,indices,worldMatrix:world,runInference,viewportLookDirection:isTemplate?[0,0,-1]:viewportLookDirection,render:async(view,mode)=>{
+  let captureContext:any;
+  const infer:FaceInference=async(input,shape)=>{const outputs=await runInference(input,shape);if(debug){const rgba=new Uint8Array(256*256*4);for(let i=0;i<256*256;i++){for(let k=0;k<3;k++)rgba[i*4+k]=Math.round(input[i*3+k]*255);rgba[i*4+3]=255;}inferences.push({...captureContext,outputs:outputs.map(o=>({name:o.name,shape:o.shape,data:Array.from(o.data)})),inputPng:encode(rgba,256,256)});}return outputs;};
+  return detectMeshLandmarks({positions,indices,worldMatrix:world,runInference:infer,viewportLookDirection:isTemplate?[0,0,-1]:viewportLookDirection,render:async(view,mode)=>{
    if(isCancelled())throw new Error('Поиск ориентиров отменён.');onStatus(`${isTemplate?'Шаблон':'Модель'}: поиск ориентиров лица`);
    const camera=new T.PerspectiveCamera(45,1,radius*.02,radius*6);const dir=new T.Vector3(...view.lookDirection).normalize();camera.position.copy(center).addScaledVector(dir,-dist);camera.up.set(0,1,0);if(Math.abs(dir.y)>.99)camera.up.set(0,0,1);camera.lookAt(center);camera.updateMatrixWorld(true);
    light.position.copy(camera.position);light.target.position.copy(center);scene.fog=mode==='depth'?new T.Fog(0,dist-radius,dist+radius):null;
    model.material=mode==='depth'?depth:shadedMaterials;scene.updateMatrixWorld(true);renderer.setRenderTarget(target);renderer.render(scene,camera);
    const raw=new Uint8Array(512*512*4),rgba=new Uint8Array(raw.length);renderer.readRenderTargetPixels(target,0,0,512,512,raw);for(let y=0;y<512;y++)rgba.set(raw.subarray(y*512*4,(y+1)*512*4),(511-y)*512*4);
+   captureContext={surface:isTemplate?'template':'user',view:view.name,mode};
+   if(debug)captures.push({...captureContext,png:encode(rgba,512,512),camera:{position:camera.position.toArray(),quaternion:camera.quaternion.toArray(),projection:camera.projectionMatrix.toArray(),worldInverse:camera.matrixWorldInverse.toArray()}});
    return {image:{width:512,height:512,data:rgba,channels:4 as const},camera:camera.clone()};
   }});
  }
@@ -75,6 +86,10 @@ export async function detectFaceOnSurface(mesh:T.Mesh,mask:Float32Array,material
   const seeded=seedDetectedMarkers(template.positions,templateDetection,userDetection,region.positions);
   const defaults=seedProportionalMarkers(template.positions,region.positions,region.indices,userDetection.faceDirLocal??[0,0,1]);
   const markers=seeded.confident?seeded.markers:defaults;
-  return {landmarks:Object.fromEntries(markers.filter(m=>m.placed).map(m=>[m.id,m.userPos])),anchors:automatic.anchors,confident:seeded.confident,detected:userDetection.points.length,valid:Array.from(userDetection.valid).filter(Boolean).length,faceDir:userDetection.faceDirLocal??[0,0,1],residual:automatic.residual};
+  const paired=[];for(let i=0;i<Math.min(templateDetection.points.length,userDetection.points.length);i++){if(!templateDetection.valid[i]||!userDetection.valid[i])continue;const templateVertex=nearestVertex(template.positions,templateDetection.points[i]);paired.push({mediaPipeIndex:i,templateVertex,templatePosition:pointAt(template.positions,templateVertex),templateDetectionPoint:templateDetection.points[i],userPosition:userDetection.points[i]});}
+  const describe=(d:typeof userDetection)=>({...d,valid:Array.from(d.valid),validCount:Array.from(d.valid).filter(Boolean).length,totalCount:d.points.length,chosen:d.attempts.filter(a=>a.presenceLogit!==undefined).sort((a,b)=>b.presenceLogit!-a.presenceLogit!)[0]??null});
+  const diagnostics={template:describe(templateDetection),user:describe(userDetection),paired,denseResidual:automatic.residual,denseAccepted:automatic.anchors.length,markerResidual:seeded.residual,markerConfident:seeded.confident,seededMarkers:seeded.markers,defaults,...(debug?{captures,inferences}:{})};
+  if(debug)globalThis.dispatchEvent(new CustomEvent('astra-face-detection-diagnostics',{detail:diagnostics}));
+  return {diagnostics,landmarks:Object.fromEntries(markers.filter(m=>m.placed).map(m=>[m.id,m.userPos])),anchors:automatic.anchors,confident:seeded.confident,detected:userDetection.points.length,valid:Array.from(userDetection.valid).filter(Boolean).length,faceDir:userDetection.faceDirLocal??[0,0,1],residual:automatic.residual};
  }finally{target.dispose();geometries.forEach(g=>g.dispose());temporaryMaterials.forEach(m=>m.dispose());renderer.dispose();}
 }

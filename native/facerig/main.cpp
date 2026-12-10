@@ -1,4 +1,4 @@
-// Standalone transport adapter for the unmodified QtMeshEditor 3.77.0 core.
+// Standalone transport adapter for the QtMeshEditor 3.77.0 core; see ADAPTATIONS.json.
 #include "FaceRig/ArkitTemplate.h"
 #include "FaceRig/FaceRigger.h"
 #include "adapter/Landmarks.h"
@@ -27,7 +27,11 @@ Json engine(){
 #else
  solver["backend"]="QtMeshEditor Jacobi-preconditioned CG";solver["cachedFactorization"]=false;solver["sourceVerbatim"]=true;
 #endif
- return {{"name","QtMeshEditor FaceRig"},{"tag","3.77.0"},{"commit",kCommit},{"algorithm","NRICP + deformation transfer + RBF + Horn orientation"},{"solver",solver}};
+ Json nricp={{"sourceVerbatim",true},{"affineWarmStartCorrection",false},{"stiffnessLevels",6},{"iterationsPerLevel",3},{"cgIterations",400},{"cgTolerance",1e-6},{"sameObjectiveAndSchedule",true}};
+#ifdef FACERIG_NRICP_WARMSTART_FIXED
+ nricp["sourceVerbatim"]=false;nricp["affineWarmStartCorrection"]=true;nricp["patch"]="0001-nricp-affine-warm-start.patch";
+#endif
+ return {{"name","QtMeshEditor FaceRig"},{"tag","3.77.0"},{"commit",kCommit},{"algorithm","NRICP + deformation transfer + RBF + Horn orientation"},{"solver",solver},{"nricp",nricp}};
 }
 void require(bool condition,const char* message){if(!condition)throw std::runtime_error(message);}
 std::array<float,3> point(const Json& j){require(j.is_array()&&j.size()==3,"Ожидается точка из трёх координат.");auto p=j.get<std::array<float,3>>();for(float v:p)require(std::isfinite(v),"Ориентир содержит некорректную координату.");return p;}
@@ -87,7 +91,15 @@ Json process(const Json& request,const FaceRig::ArkitTemplate& tmpl){
   for(const auto& name:requested){bool found=false;for(int i=0;i<maximum;i++)if(tmpl.shapes()[std::size_t(i)].name==name)found=true;require(found,"Выбранное выражение отсутствует в расчётном наборе шаблона.");}}
  const auto progress=[](int done,int total,const char* phase){std::cerr<<Json({{"progress",{{"done",done},{"total",total},{"phase",phase}}}}).dump()<<'\n'<<std::flush;return true;};
  const auto result=FaceRig::buildFaceRig(positions,indices,tmpl,options,mask,anchors,progress);
- if(!result.ok)return {{"ok",false},{"code","fit_failed"},{"error","Исходный алгоритм QtMeshEditor не смог привязать лицевой шаблон."},{"detail",result.error},{"engine",engine()}};
+ if(!result.ok){
+  Json failure={{"ok",false},{"code","fit_failed"},{"error","Исходный алгоритм QtMeshEditor не смог привязать лицевой шаблон."},{"detail",result.error},{"engine",engine()}};
+  // Upstream fields default to zero before fitting; do not report those as
+  // measured residuals. This exact error is emitted only after the fit gate.
+  const bool gateFailure=result.error.rfind("mesh does not fit the human face template (mean residual ",0)==0;
+  failure["fitMetricsAvailable"]=gateFailure;
+  if(gateFailure)failure["metrics"]={{"fitMeanResidualPct",result.fitMeanResidualPct},{"fitMaxResidualPct",result.fitMaxResidualPct},{"maxFitResidualPct",options.maxFitResidualPct},{"maxMeanResidualPct",options.maxFitResidualPct*.25},{"threshold",options.maxFitResidualPct},{"stage","fit-quality-gate"}};
+  return failure;
+ }
  Json shapes=Json::array();for(const auto& shape:result.shapes){if(!requested.empty()&&!requested.count(shape.name))continue;
   require(shape.userDeltas.size()==positions.size(),"Размер рассчитанного выражения не совпадает с моделью.");
   for(std::size_t i=0;i<count;i++)for(int k=0;k<3;k++){const auto v=shape.userDeltas[i*3+std::size_t(k)];require(std::isfinite(v),"Алгоритм вернул некорректную деформацию.");require(mask[i]||v==0.f,"Алгоритм затронул вершины вне выделенной области.");}

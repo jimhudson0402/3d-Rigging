@@ -8,3 +8,11 @@ native/bodyrig/build/
 native/skintokens/build/
 models/source/
 models/skintokens/files/
+
+__pycache__/
+*.py[cod]
+
+# Local test outputs can embed private input meshes and captured images.
+/validation/
+/artifacts/
+/native/facerig/diagnostic/

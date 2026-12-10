@@ -7,10 +7,12 @@ import {importModel,exportGlb,exportScene,importScene,captureKey,makeClip,type K
 import {ARKIT_LABELS} from './rig/face';
 import {FACE_MARKER_LABELS as LANDMARK_LABELS,FACE_MARKER_CATALOG,anchorsFromMarkers,markersFromPositions,type Point3,type FaceAnchor} from './rig/face-landmarks';
 import {seedProportionalMarkers} from './rig/face-detection';
+import {buildSurfaceRegionMap,surfaceVerticesAtFace,type SurfaceRegionMap} from './rig/mask-regions';
 import {inferMeshHeadRegion} from './rig/head-region';
 import {detectFaceOnSurface,compactFaceRegion,type FaceTemplate} from './face-detection-view';
 import {createFaceControlRig,solveFaceControls,type FaceControlRig} from './rig/face-controls';
 import {captureHeadLocalRotation} from './rig/capture-pose';
+import {ExclusiveOperationGate,type OperationLease} from './rig/operation-lease';
 import {solveCCD,createHumanoid} from './rig/body';
 import {bindMeshSet} from './rig/binding';
 
@@ -32,7 +34,7 @@ app.innerHTML=`
 <details><summary>Коррекция весов</summary><div class="hint">Выберите кость. Кисть действует по видимой поверхности. Остальные веса нормализуются.</div><div class="row"><button id="weight-mode">Рисовать веса</button><button id="weight-view">Влияние</button></div><label>Вес выбранной кости</label><input id="weight-value" type="range" min="0" max="1" step="0.01" value="0.7"><label>Радиус кисти</label><input id="brush" type="range" min="0.005" max="0.15" step="0.005" value="0.035"></details>
 <details><summary>Исправление старого экспорта</summary><p class="hint">Загрузите исходный GLB с той же геометрией. Материалы и UV будут восстановлены по координатам вершин.</p><button id="repair" class="full">Восстановить текстуры и UV</button></details>
 </aside><main id="viewport"><div id="brush-cursor" hidden></div><div class="overlay"><span class="badge" id="mode-badge">Проверка позы</span><p>ЛКМ — активный инструмент · средняя кнопка — вращение<br>ПКМ — сдвиг · колесо — масштаб · Esc — завершить инструмент</p></div><div id="empty" class="empty"><strong>От модели к движению</strong>Откройте GLB или FBX, затем выберите авториг тела или лица</div><div class="viewtools"><button id="front" class="tiny">Спереди</button><button id="side" class="tiny">Сбоку</button><button id="back" class="tiny">Сзади</button></div></main>
-<aside class="right"><h2>03 · Лицо</h2><button id="face" class="full primary">Авториг лица</button><p class="hint">1. Кистью выделите лицо без капюшона и волос.<br>2. Создайте и перетащите ориентиры.<br>3. Запустите авториг лица.</p><button id="select-tool" class="full active" title="Завершить рисование или установку точки. Также Escape.">Выбор / завершить кисть</button><div class="row"><button id="mask-add" title="Рисуйте левой кнопкой. Повторное нажатие или Escape выключает кисть.">Кисть: выделить</button><button id="mask-remove" title="Убирайте лишнее левой кнопкой. Повторное нажатие или Escape выключает кисть.">Кисть: исключить</button></div><button id="mask-clear" class="full">Очистить маску</button><div id="mask-legend" class="hint" hidden><span class="mask-swatch"></span> Жёлтое — выделено · тёмное — исключено</div><div class="row"><button id="mask-view">Показать маску</button><button id="mask-default">Ориентиры по маске</button></div><label>Радиус кисти лица</label><input id="face-brush" type="range" min="0.005" max="0.15" step="0.005" value="0.035"><div id="mask-info" class="hint">Выделено 0 вершин</div><button id="face-detect" class="full">Найти ориентиры автоматически</button><div id="detection-info" class="hint">13 ручных ориентиров · автоматическое распознавание 478 точек</div><button id="landmark-mode" class="full">Править ориентиры</button><button id="face-pose" class="full primary">Мимика точками</button><label>Перетащите точку на модели или выберите её здесь и щёлкните по поверхности</label><select id="landmark" class="full"><option value="">Не ставить ориентир</option></select><div class="row"><label><input id="show-markers" type="checkbox" checked> Показать ориентиры</label></div><div class="notice">Ориентиры задают исходную форму. «Мимика точками» меняет выражение лица и записывается в ключи.</div><div class="row"><select id="expression" class="full"></select></div><label>Сила при пересчёте</label><input id="strength" type="range" min="0" max="2" step="0.05" value="1"><label>Порог ошибки подгонки, %</label><input id="face-radius" type="range" min="1" max="20" step="0.5" value="8"><p class="hint">Область деформации задаётся кистью маски. Ориентиры проверяйте до расчёта.</p><button id="recalc-face" class="full">Пересчитать выбранное выражение</button><div class="row"><button id="mask-existing" class="full">Применить маску к морфам</button></div><div id="morphs"></div><details><summary>Захват мимики с телефона</summary><p class="hint">Приём коэффициентов для будущего Android-клиента. Приложение камеры на телефоне разрабатывается отдельно.</p><label><input id="capture-lan" type="checkbox"> Разрешить телефон в локальной сети</label><div class="row"><button id="capture-start">Включить приём</button><button id="capture-stop">Отключить</button></div><label><input id="capture-live" type="checkbox"> Применять входящую мимику</label><div id="capture-info" class="hint">Приём выключен</div><div id="capture-state" class="hint"></div><button id="capture-neutral" class="full">Запомнить нейтральное лицо</button><button id="capture-record" class="full">Записать захват в клип</button></details></aside></div>
+<aside class="right"><h2>03 · Лицо</h2><button id="face" class="full primary">Авториг лица</button><p class="hint">1. Кистью выделите лицо без капюшона и волос.<br>2. Создайте и перетащите ориентиры.<br>3. Запустите авториг лица.</p><button id="select-tool" class="full active" title="Завершить рисование или установку точки. Также Escape.">Выбор / завершить кисть</button><div class="row"><button id="mask-add" title="Рисуйте левой кнопкой. Повторное нажатие или Escape выключает кисть.">Кисть: выделить</button><button id="mask-remove" title="Убирайте лишнее левой кнопкой. Повторное нажатие или Escape выключает кисть.">Кисть: исключить</button></div><button id="mask-clear" class="full">Очистить маску</button><div id="mask-legend" class="hint" hidden><span class="mask-swatch"></span> Жёлтое — выделено · тёмное — исключено</div><div class="row"><button id="mask-view">Показать маску</button><button id="mask-default">Ориентиры по маске</button></div><label>Радиус кисти лица</label><input id="face-brush" type="range" min="0.005" max="0.15" step="0.005" value="0.035"><label><input id="mask-folds" type="checkbox" checked title="Кисть выделяет вершины в своём объёме, включая складки и веки с обратной стороны."> Прокрашивать складки и веки</label><details><summary>Выделение отдельных поверхностей</summary><p class="hint">Для отдельных деталей, например глазных яблок. Если капюшон соединён с кожей, выделяйте лицо кистью.</p><div class="row"><button id="mask-surface-add">Добавить поверхность</button><button id="mask-surface-remove">Исключить поверхность</button></div></details><div id="mask-info" class="hint">Выделено 0 вершин</div><button id="face-detect" class="full">Найти ориентиры автоматически</button><div id="detection-info" class="hint">13 ручных ориентиров · автоматическое распознавание 478 точек</div><button id="frame-face" class="full">Приблизить лицо</button><button id="landmark-mode" class="full">Править ориентиры</button><button id="face-pose" class="full primary">Мимика точками</button><label>Перетащите точку на модели или выберите её здесь и щёлкните по поверхности</label><select id="landmark" class="full"><option value="">Не ставить ориентир</option></select><div class="row"><label><input id="show-markers" type="checkbox" checked> Показать ориентиры</label></div><div class="notice">Ориентиры задают исходную форму. «Мимика точками» меняет выражение лица и записывается в ключи.</div><div class="row"><select id="expression" class="full"></select></div><label>Сила при пересчёте <output id="strength-value">1,00 ×</output></label><input id="strength" type="range" min="0.1" max="5" step="0.05" value="1"><label>Порог ошибки подгонки, %</label><input id="face-radius" type="range" min="1" max="20" step="0.5" value="8"><p class="hint">Область деформации задаётся кистью маски. Ориентиры проверяйте до расчёта.</p><button id="recalc-face" class="full">Пересчитать выбранное выражение</button><div class="row"><button id="mask-existing" class="full">Применить маску к морфам</button></div><div id="morphs"></div><details><summary>Захват мимики с телефона</summary><p class="hint">Приём коэффициентов для будущего Android-клиента. Приложение камеры на телефоне разрабатывается отдельно.</p><label><input id="capture-lan" type="checkbox"> Разрешить телефон в локальной сети</label><div class="row"><button id="capture-start">Включить приём</button><button id="capture-stop">Отключить</button></div><label><input id="capture-live" type="checkbox"> Применять входящую мимику</label><div id="capture-info" class="hint">Приём выключен</div><div id="capture-state" class="hint"></div><button id="capture-neutral" class="full">Запомнить нейтральное лицо</button><button id="capture-record" class="full">Записать захват в клип</button></details></aside></div>
 <div class="timeline"><div class="row"><button id="play">▶ Воспроизвести</button><button id="key" class="primary">Поставить ключ</button><button id="delete-key">Удалить ключ</button><label>Кадр</label><input id="frame" type="number" min="0" max="300" value="0"><label>Длина</label><input id="duration" type="number" min="1" max="36000" value="90"><label>Кадров/с</label><input id="fps" type="number" min="1" max="120" value="30"><span class="spacer"></span><span id="clip-info" class="hint">Общий клип костей и мимики</span></div><input id="scrub" type="range" min="0" max="90" value="0" step="1"><div id="keys"></div></div><footer><span id="status">Готово к открытию модели</span><span id="perf" class="fps"></span></footer><div id="progress" hidden><p id="progress-label">Вычисление…</p><progress id="progress-bar" max="100"></progress><div class="row"><button id="cancel">Отменить</button></div></div>`;
 const scene=new T.Scene();scene.background=new T.Color('#141f2a');
 const camera=new T.PerspectiveCamera(42,1,.001,10000);camera.position.set(1,1,3);
@@ -51,6 +53,7 @@ let helper:T.SkeletonHelper|null=null, size=1, mode='pose',tool='select', viewCo
 let keys:Keyframe[]=[],mixer:T.AnimationMixer|null=null,animation:T.AnimationAction|null=null,currentFrame=0;
 let worker:Worker|null=null,workReject:((e:Error)=>void)|null=null;
 let nativeBusy=false,detectCancelled=false,templatePromise:Promise<FaceTemplate>|null=null;
+const operationGate=new ExclusiveOperationGate();
 const automaticAnchors=new Map<T.Mesh,FaceAnchor[]>(),controlRigs=new Map<T.Mesh,FaceControlRig>();
 let poseDragPlane:T.Plane|null=null,poseDragWeights:number[]=[];
 let latestCapture:any=null,neutralCapture:any=null,captureRecording=false,captureStartTimestamp=0,captureStartFrame=0;
@@ -62,8 +65,10 @@ function migrateLandmarks(lm:Record<string,Point3>){
  if(lm.eyeLeft&&lm.eyeRight&&!lm.eyeOuterLeft){const axis=new T.Vector3(...lm.eyeLeft).sub(new T.Vector3(...lm.eyeRight)).multiplyScalar(.16);for(const side of ['Left','Right']){const c=new T.Vector3(...lm['eye'+side]);const sign=side==='Left'?1:-1;lm['eyeOuter'+side]=c.clone().addScaledVector(axis,sign).toArray();lm['eyeInner'+side]=c.clone().addScaledVector(axis,-sign).toArray();}}
  return Object.fromEntries(FACE_MARKER_CATALOG.filter(m=>lm[m.id]).map(m=>[m.id,lm[m.id]]));
 }
-function invalidateFace(m:T.Mesh){automaticAnchors.delete(m);controlRigs.delete(m);}
+function invalidateFace(m:T.Mesh){const hadAutomatic=!!automaticAnchors.get(m)?.length;automaticAnchors.delete(m);controlRigs.delete(m);if(hadAutomatic&&m===activeMesh)$('detection-info').textContent='Ручная настройка: используются расставленные ориентиры.';}
 
+const surfaceMaps=new WeakMap<T.BufferGeometry,{version:number,indexVersion:number,map:SurfaceRegionMap}>();
+function surfaceRegions(mesh:T.Mesh){const geometry=mesh.geometry,position=geometry.getAttribute('position') as T.BufferAttribute,index=geometry.index,entry=surfaceMaps.get(geometry);if(entry&&entry.version===position.version&&entry.indexVersion===(index?.version??0))return entry.map;const map=buildSurfaceRegionMap(position.array,index?.array??null);surfaceMaps.set(geometry,{version:position.version,indexVersion:index?.version??0,map});return map;}
 const masks=new Map<T.Mesh,Float32Array>();const landmarks=new Map<T.Mesh,Record<string,[number,number,number]>>();
 const rest=new Map<T.Bone,{p:T.Vector3;q:T.Quaternion;s:T.Vector3}>();
 const originalMaterials=new Map<T.Mesh,T.Material|T.Material[]>();
@@ -77,16 +82,22 @@ function status(s:string){$('status').textContent=s;}
 function error(e:unknown){console.error(e);const el=document.createElement('div');el.className='toast';el.textContent=e instanceof Error?e.message:String(e);document.body.append(el);setTimeout(()=>el.remove(),9000);status('Операция не выполнена');}
 function bind(id:string,fn:()=>any){$(id).onclick=()=>Promise.resolve().then(fn).catch(error);}
 function num(id:string){return Number(($<HTMLInputElement>(id)).value);}
+async function withEditorOperation<T>(label:string,run:(lease:OperationLease)=>Promise<T>):Promise<T>{
+ const lease=operationGate.begin();nativeBusy=true;finishPointer();gizmo.enabled=false;pauseCapture();playing=false;stopMixer();$('play').textContent='▶ Воспроизвести';
+ const panels=Array.from(document.querySelectorAll<HTMLElement>('header,aside,.timeline'));panels.forEach(panel=>panel.inert=true);
+ $('progress').hidden=false;$('progress-label').textContent=label;$<HTMLProgressElement>('progress-bar').value=0;
+ try{return await run(lease);}finally{if(lease.release()){nativeBusy=false;panels.forEach(panel=>panel.inert=false);gizmo.enabled=true;$('progress').hidden=true;}}
+}
 function setTool(t:string){
  finishPointer();tool=t;gizmo.detach();orbit.enabled=true;
  if(t==='face-pose')enterPoseMode();
- const ids=['mask-add','mask-remove','weight-mode','ik','select-tool','landmark-mode','face-pose'];
+ const ids=['mask-add','mask-remove','weight-mode','ik','select-tool','landmark-mode','face-pose','mask-surface-add','mask-surface-remove'];
  ids.forEach(id=>{const on=id===t||(id==='select-tool'&&t==='select')||(id==='landmark-mode'&&t==='landmark');$(id).classList.toggle('active',on);$(id).setAttribute('aria-pressed',String(on));});
- $('mode-badge').textContent=({'mask-add':'Кисть: выделение лица','mask-remove':'Кисть: исключение','weight-mode':'Коррекция весов',ik:'Кинематика конечности',landmark:'Ориентиры — исходная форма лица','face-pose':'Мимика точками — поставьте ключ после изменения'} as Record<string,string>)[t]||'Выбор — кисть выключена';
- renderer.domElement.style.cursor=['mask-add','mask-remove','weight-mode'].includes(t)?'crosshair':['landmark','face-pose'].includes(t)?'pointer':'default';
+ $('mode-badge').textContent=({'mask-add':'Кисть: выделение лица','mask-remove':'Кисть: исключение','mask-surface-add':'Маска — добавьте поверхность щелчком','mask-surface-remove':'Маска — исключите поверхность щелчком','weight-mode':'Коррекция весов',ik:'Кинематика конечности',landmark:'Ориентиры — исходная форма лица','face-pose':'Мимика точками — поставьте ключ после изменения'} as Record<string,string>)[t]||'Выбор — кисть выключена';
+ renderer.domElement.style.cursor=['mask-add','mask-remove','weight-mode'].includes(t)?'crosshair':['landmark','face-pose','mask-surface-add','mask-surface-remove'].includes(t)?'pointer':'default';
  updateBrushCursor();updateMarkers();
 }
-function enterPoseMode(){mode='pose';$('pose-mode').classList.add('active');$('rest-mode').classList.remove('active');$('mode-hint').textContent='Временная поза не меняет исходный скелет.';}
+function enterPoseMode(){mode='pose';$('pose-mode').classList.add('active');$('rest-mode').classList.remove('active');$('mode-hint').textContent='Временная поза не меняет исходный скелет.';updateFields();}
 function finishPointer(){
  isPointer=false;draggedLandmark=null;poseDragPlane=null;
  if(pointerId!==null&&renderer.domElement.hasPointerCapture(pointerId))renderer.domElement.releasePointerCapture(pointerId);
@@ -99,6 +110,11 @@ function saveRest(){rest.clear();bones.forEach(b=>rest.set(b,{p:b.position.clone
 function resetPose(){pauseCapture();playing=false;stopMixer();bones.forEach(b=>{const r=rest.get(b);if(r){b.position.copy(r.p);b.quaternion.copy(r.q);b.scale.copy(r.s);}});meshes.forEach(m=>m.morphTargetInfluences?.fill(0));root?.updateMatrixWorld(true);meshes.forEach(m=>{if(m instanceof T.SkinnedMesh){m.skeleton.update();m.computeBoundingBox();m.computeBoundingSphere();}});$('play').textContent='▶ Воспроизвести';updateFields();renderMorphs();status('Исходная поза восстановлена');}
 function stopMixer(){if(mixer){const transforms=bones.map(b=>({b,p:b.position.clone(),q:b.quaternion.clone(),s:b.scale.clone()}));const morphs=meshes.map(m=>({m,v:m.morphTargetInfluences?.slice()}));mixer.stopAllAction();mixer.uncacheRoot(root!);transforms.forEach(r=>{r.b.position.copy(r.p);r.b.quaternion.copy(r.q);r.b.scale.copy(r.s);});morphs.forEach(r=>{if(r.v)r.m.morphTargetInfluences=r.v;});}mixer=null;animation=null;}
 function showModel(){if(!root)return;root.updateMatrixWorld(true);const box=new T.Box3().setFromObject(root);const c=box.getCenter(new T.Vector3());size=box.getSize(new T.Vector3()).length();orbit.target.copy(c);camera.near=Math.max(size/10000,.00001);camera.far=size*100;camera.position.copy(c).add(new T.Vector3(0,size*.05,size*1.35));camera.updateProjectionMatrix();grid.position.y=box.min.y-size*.01;grid.scale.setScalar(size/3);orbit.update();}
+function frameFace(){
+ if(!activeMesh)throw new Error('Сначала откройте модель.');const mask=masks.get(activeMesh);if(!mask?.some(v=>v>0))throw new Error('Сначала выделите область лица кистью.');
+ activeMesh.updateWorldMatrix(true,false);if(activeMesh instanceof T.SkinnedMesh)activeMesh.skeleton.update();const box=new T.Box3(),point=new T.Vector3();for(let i=0;i<mask.length;i++)if(mask[i]>0)box.expandByPoint(activeMesh.getVertexPosition(i,point).applyMatrix4(activeMesh.matrixWorld));
+ const extent=box.getSize(new T.Vector3()).length();if(!Number.isFinite(extent)||extent<=0)return;const direction=camera.position.clone().sub(orbit.target).normalize();orbit.target.copy(box.getCenter(new T.Vector3()));camera.position.copy(orbit.target).addScaledVector(direction,extent*1.35);camera.near=Math.max(extent/10000,.00001);camera.updateProjectionMatrix();orbit.update();scaleFaceMarkers();
+}
 function selectMesh(m:T.Mesh){activeMesh=m;$<HTMLSelectElement>('mesh-list').value=String(meshes.indexOf(m));if(!masks.has(m))masks.set(m,new Float32Array(m.geometry.attributes.position.count));showMaskInfo();renderMorphs();updateMarkers();}
 function setRoot(next:T.Group,editor:any={}){
  pauseCapture();clearCaptureSession();stopMixer();playing=false;setTool('select');$<HTMLSelectElement>('landmark').value='';viewColor='';$('mask-legend').hidden=true;overlayMaterials.forEach(ms=>ms.forEach(m=>m.dispose()));overlayMaterials.clear();gizmo.detach();if(root){scene.remove(root);const materials=new Set<T.Material>(),textures=new Set<T.Texture>();root.traverse(o=>{if(o instanceof T.Mesh){o.geometry.dispose();const ms=originalMaterials.get(o)||o.material;(Array.isArray(ms)?ms:[ms]).forEach(m=>materials.add(m));if(o.material!==originalMaterials.get(o))(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>materials.add(m));}});materials.forEach(m=>{Object.values(m).forEach(v=>{if(v instanceof T.Texture)textures.add(v);});m.dispose();});textures.forEach(t=>{t.dispose();if(typeof ImageBitmap!=='undefined'&&t.image instanceof ImageBitmap)t.image.close();});}originalColors.clear();root=next;scene.add(root);meshes=[];bones=[];masks.clear();landmarks.clear();originalMaterials.clear();automaticAnchors.clear();controlRigs.clear();
@@ -177,8 +193,26 @@ function updateBrushCursor(e=hoverPointer){
  el.classList.toggle('erase',tool==='mask-remove');el.hidden=false;
 }
 
-function brush(e:PointerEvent){const hit=hitMesh(e);if(!hit)return;const m=hit.object as T.Mesh;if(m!==activeMesh)selectMesh(m);const p=m.geometry.attributes.position;const radius=size*num(tool==='weight-mode'?'brush':'face-brush');const v=new T.Vector3();const normal=hit.face?.normal.clone().transformDirection(m.matrixWorld);const n=m.geometry.attributes.normal;const mask=masks.get(m)!;for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).applyMatrix4(m.matrixWorld);if(v.distanceTo(hit.point)>radius)continue;if(n&&normal&&new T.Vector3().fromBufferAttribute(n,i).transformDirection(m.matrixWorld).dot(normal)<.25)continue;if(tool==='mask-add'||tool==='mask-remove')mask[i]=tool==='mask-add'?1:0;else if(tool==='weight-mode'&&m instanceof T.SkinnedMesh&&selectedBone){const j=m.skeleton.bones.indexOf(selectedBone);if(j<0)continue;const ix=m.geometry.getAttribute('skinIndex'),w=m.geometry.getAttribute('skinWeight');if(!ix||!w)continue;const arr=[];for(let k=0;k<4;k++)if(ix.getComponent(i,k)!==j)arr.push({j:ix.getComponent(i,k),w:w.getComponent(i,k)});arr.sort((a,b)=>b.w-a.w);const others=arr.slice(0,3),target=num('weight-value'),sum=others.reduce((a,b)=>a+b.w,0);ix.setComponent(i,0,j);w.setComponent(i,0,sum?target:1);for(let k=1;k<4;k++){ix.setComponent(i,k,others[k-1]?.j||0);w.setComponent(i,k,sum?(others[k-1]?.w||0)/sum*(1-target):0);}ix.needsUpdate=w.needsUpdate=true;}}
- if(tool!=='weight-mode')invalidateFace(m);colorView(tool==='weight-mode'?'weight':'mask');showMaskInfo();}
+function brush(e:PointerEvent){
+ const hit=hitMesh(e);if(!hit)return;const m=hit.object as T.Mesh;if(m!==activeMesh)selectMesh(m);
+ const p=m.geometry.attributes.position,radius=size*num(tool==='weight-mode'?'brush':'face-brush'),v=new T.Vector3(),normal=hit.face?.normal.clone().transformDirection(m.matrixWorld),n=m.geometry.attributes.normal,mask=masks.get(m)!;
+ const isMask=tool==='mask-add'||tool==='mask-remove',regions=isMask?surfaceRegions(m):null,selectedWelds=new Set<number>();
+ for(let i=0;i<p.count;i++){
+  v.fromBufferAttribute(p,i).applyMatrix4(m.matrixWorld);if(v.distanceTo(hit.point)>radius)continue;
+  if((!isMask||!$<HTMLInputElement>('mask-folds').checked)&&n&&normal&&new T.Vector3().fromBufferAttribute(n,i).transformDirection(m.matrixWorld).dot(normal)<.25)continue;
+  if(isMask){selectedWelds.add(regions!.weldRepresentative[i]);continue;}
+  if(tool==='weight-mode'&&m instanceof T.SkinnedMesh&&selectedBone){
+   const j=m.skeleton.bones.indexOf(selectedBone);if(j<0)continue;const ix=m.geometry.getAttribute('skinIndex'),w=m.geometry.getAttribute('skinWeight');if(!ix||!w)continue;
+   const arr=[];for(let k=0;k<4;k++)if(ix.getComponent(i,k)!==j)arr.push({j:ix.getComponent(i,k),w:w.getComponent(i,k)});arr.sort((a,b)=>b.w-a.w);
+   const others=arr.slice(0,3),target=num('weight-value'),sum=others.reduce((a,b)=>a+b.w,0);ix.setComponent(i,0,j);w.setComponent(i,0,sum?target:1);
+   for(let k=1;k<4;k++){ix.setComponent(i,k,others[k-1]?.j||0);w.setComponent(i,k,sum?(others[k-1]?.w||0)/sum*(1-target):0);}ix.needsUpdate=w.needsUpdate=true;
+  }
+ }
+ if(regions){for(let i=0;i<p.count;i++)if(selectedWelds.has(regions.weldRepresentative[i]))mask[i]=tool==='mask-add'?1:0;invalidateFace(m);}
+ colorView(tool==='weight-mode'?'weight':'mask');showMaskInfo();
+}
+function selectSurface(e:PointerEvent){const hit=hitMesh(e);if(!hit||hit.faceIndex==null)return;const mesh=hit.object as T.Mesh;if(mesh!==activeMesh)selectMesh(mesh);const vertices=surfaceVerticesAtFace(surfaceRegions(mesh),hit.faceIndex),mask=masks.get(mesh)!;for(const vertex of vertices)mask[vertex]=tool==='mask-surface-add'?1:0;invalidateFace(mesh);colorView('mask');showMaskInfo();status(`Поверхность ${tool==='mask-surface-add'?'добавлена':'исключена'}: ${vertices.length.toLocaleString('ru')} вершин. Веки и глазные яблоки могут быть разными поверхностями.`);}
+
 function markerHit(e:PointerEvent):string|null{
  if(!markerOverlay.visible)return null;
  const r=renderer.domElement.getBoundingClientRect();let best:string|null=null,dist=14;
@@ -192,8 +226,10 @@ function moveLandmark(e:PointerEvent,key:string){
 }
 renderer.domElement.addEventListener('pointerdown',e=>{
  down={x:e.clientX,y:e.clientY};markerGesture=false;hoverPointer=e;
+ if(nativeBusy&&e.button===0)return;
  if(e.button!==0||dragging){if(e.button===1||e.button===2)navigationPointer=e.pointerId;updateBrushCursor(e);return;}
- const picked=markerHit(e);
+ if(tool==='mask-surface-add'||tool==='mask-surface-remove'){selectSurface(e);return;}
+ const picked=['mask-add','mask-remove','weight-mode'].includes(tool)?null:markerHit(e);
  if(picked){
   if(tool==='face-pose'&&activeMesh){pauseCapture();const rig=getControlRig(activeMesh),control=rig.controls.find(c=>c.id===picked);if(!control)return;if(!control.movable){status('Эта точка служит ориентиром и не двигается в доступных выражениях. Выберите губу, угол глаза или бровь.');return;}const world=activeMesh.getVertexPosition(control.vertexIndex,new T.Vector3()).applyMatrix4(activeMesh.matrixWorld);poseDragPlane=new T.Plane().setFromNormalAndCoplanarPoint(camera.getWorldDirection(new T.Vector3()),world);poseDragWeights=rig.morphNames.map(name=>activeMesh!.morphTargetInfluences?.[activeMesh!.morphTargetDictionary?.[name]??-1]||0);}
   else{resetPose();setTool('landmark');}
@@ -209,7 +245,7 @@ renderer.domElement.addEventListener('pointerdown',e=>{
 });
 renderer.domElement.addEventListener('pointermove',e=>{
  hoverPointer=e;updateBrushCursor(e);
- if(!isPointer||dragging||e.buttons!==1)return;
+ if(nativeBusy||!isPointer||dragging||e.buttons!==1)return;
  if(draggedLandmark){if(Math.hypot(e.clientX-down.x,e.clientY-down.y)>2){if(tool==='face-pose')dragFaceControl(e,draggedLandmark);else moveLandmark(e,draggedLandmark);}return;}
  if(['mask-add','mask-remove','weight-mode'].includes(tool))brush(e);
  else if(tool==='ik'&&selectedBone){pointerRay(e);const plane=new T.Plane().setFromNormalAndCoplanarPoint(camera.getWorldDirection(new T.Vector3()),selectedBone.getWorldPosition(new T.Vector3()));const target=ray.ray.intersectPlane(plane,new T.Vector3());if(target){pauseCapture();playing=false;stopMixer();$('play').textContent='▶ Воспроизвести';solveCCD(bones,bones.indexOf(selectedBone),target,{stretch:$<HTMLInputElement>('stretch').checked,chainLength:2,maxStretch:1.5,restLengths:bones.map(b=>rest.get(b)?.p.length()??b.position.length())});updateFields();}}
@@ -219,19 +255,20 @@ renderer.domElement.addEventListener('pointercancel',e=>{if(navigationPointer===
 renderer.domElement.addEventListener('lostpointercapture',()=>{isPointer=false;pointerId=null;draggedLandmark=null;});
 renderer.domElement.addEventListener('pointerleave',()=>{$('brush-cursor').hidden=true;hoverPointer=null;});
 window.addEventListener('blur',()=>{if(navigationPointer!==null)renderer.domElement.dispatchEvent(new PointerEvent('pointercancel',{pointerId:navigationPointer,pointerType:'mouse'}));navigationPointer=null;finishPointer();$('brush-cursor').hidden=true;hoverPointer=null;});
-window.addEventListener('keydown',e=>{if(e.key==='Escape'){leaveTool();}});
-renderer.domElement.addEventListener('click',e=>{if(e.button!==0||markerGesture||tool!=='select'||dragging||Math.hypot(e.clientX-down.x,e.clientY-down.y)>4)return;pointerRay(e as PointerEvent);const hit=ray.intersectObjects(boneOverlay.children,false)[0];if(hit)selectBone(bones[hit.object.userData.bone]);});
+window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!nativeBusy){leaveTool();}});
+renderer.domElement.addEventListener('click',e=>{if(nativeBusy||e.button!==0||markerGesture||tool!=='select'||dragging||Math.hypot(e.clientX-down.x,e.clientY-down.y)>4)return;pointerRay(e as PointerEvent);const hit=ray.intersectObjects(boneOverlay.children,false)[0];if(hit)selectBone(bones[hit.object.userData.bone]);});
 function updateMarkers(){
  for(const dot of markerOverlay.children as T.Mesh[]){dot.geometry.dispose();(dot.material as T.Material).dispose();}markerOverlay.clear();if(!activeMesh)return;
  const lm=landmarks.get(activeMesh)||{};
  for(const [key,p] of Object.entries(lm)){
   if(tool==='face-pose'&&!controlRigs.get(activeMesh)?.controls.find(c=>c.id===key)?.movable)continue;
   const selected=key===$<HTMLSelectElement>('landmark').value;
-  const dot=new T.Mesh(new T.SphereGeometry(size*(selected?.008:.006),10,8),new T.MeshBasicMaterial({color:selected?0x00ffff:0xff784d,depthTest:false,depthWrite:false,toneMapped:false}));
-  dot.userData.landmark=key;dot.position.copy(activeMesh.localToWorld(new T.Vector3().fromArray(p)));dot.renderOrder=14;markerOverlay.add(dot);
+  const dot=new T.Mesh(new T.SphereGeometry(1,10,8),new T.MeshBasicMaterial({color:selected?0x00ffff:0xff784d,depthTest:false,depthWrite:false,toneMapped:false}));
+  dot.userData.landmark=key;dot.userData.radiusPixels=selected?7:5;dot.position.copy(activeMesh.localToWorld(new T.Vector3().fromArray(p)));dot.renderOrder=14;markerOverlay.add(dot);
  }
- markerOverlay.visible=$<HTMLInputElement>('show-markers').checked;
+ markerOverlay.visible=$<HTMLInputElement>('show-markers').checked;scaleFaceMarkers();
 }
+function scaleFaceMarkers(){const height=Math.max(1,renderer.domElement.getBoundingClientRect().height),direction=camera.getWorldDirection(new T.Vector3());for(const dot of markerOverlay.children){const depth=Math.max(camera.near,dot.position.clone().sub(camera.position).dot(direction));dot.scale.setScalar((dot.userData.radiusPixels||5)*2*depth*Math.tan(T.MathUtils.degToRad(camera.fov/2))/height);}}
 
 const morphFields:{index:number,value:HTMLInputElement,slider:HTMLInputElement}[]=[];
 let morphFieldsMesh:T.Mesh|null=null,morphFieldsSignature='';
@@ -251,9 +288,10 @@ function renderMorphs(){
 }
 
 function runWorker(kind:string,data:any):Promise<any>{if(worker)throw new Error('Дождитесь завершения расчёта');$('progress').hidden=false;$('progress-label').textContent=kind==='body'?'Расчёт скелета и весов…':'Расчёт выражений лица…';$<HTMLProgressElement>('progress-bar').value=0;return new Promise((resolve,reject)=>{workReject=reject;worker=new Worker(new URL('./workers/rig.worker.ts',import.meta.url),{type:'module'});worker.onmessage=e=>{if('progress'in e.data)$<HTMLProgressElement>('progress-bar').value=e.data.progress;else{worker?.terminate();worker=null;workReject=null;$('progress').hidden=true;if(e.data.error)reject(new Error(e.data.error));else resolve(e.data.result);}};worker.onerror=e=>{worker?.terminate();worker=null;workReject=null;$('progress').hidden=true;reject(new Error(`Ошибка вычисления: ${e.message}`));};worker.postMessage({kind,...data});});}
-bind('cancel',()=>{detectCancelled=true;if(nativeBusy){void window.desktop?.cancelFaceRig();void window.desktop?.cancelBodyRig();}worker?.terminate();worker=null;workReject?.(new Error('Расчёт отменён. Модель не изменена.'));workReject=null;$('progress').hidden=true;});
-async function bodyRig(rebind=false){
- if(!root)throw new Error('Сначала откройте модель');if(worker||nativeBusy)throw new Error('Дождитесь завершения расчёта');resetPose();colorView('');
+bind('cancel',()=>{operationGate.cancel();detectCancelled=true;if(nativeBusy){void window.desktop?.cancelFaceRig();void window.desktop?.cancelBodyRig();}worker?.terminate();worker=null;workReject?.(new Error('Расчёт отменён. Модель не изменена.'));workReject=null;$('progress-label').textContent='Отмена расчёта…';});
+async function bodyRig(rebind=false){return withEditorOperation('Подготовка привязки тела…',lease=>bodyRigImpl(rebind,lease));}
+async function bodyRigImpl(rebind:boolean,lease:OperationLease){
+ if(!root)throw new Error('Сначала откройте модель');resetPose();colorView('');
  if(bones.length&&!rebind){status('Используется существующий скелет. Можно менять суставы и пересчитывать веса.');selectBone(bones[0]);return;}
  const target=root, sourceMeshes=[...meshes], sourceGeometries=meshes.map(m=>m.geometry), selected=activeMesh;target.updateMatrixWorld(true);
  const allPositions:number[]=[];const allIndices:number[]=[];let offset=0;
@@ -261,11 +299,12 @@ async function bodyRig(rebind=false){
  let joints:any=null;if(bones.length){target.updateMatrixWorld(true);joints={names:bones.map(b=>b.name),parents:bones.map(b=>bones.indexOf(b.parent as T.Bone)),positions:bones.map(b=>target.worldToLocal(b.getWorldPosition(new T.Vector3())).toArray())};}
  const rig=joints||createHumanoid(new Float32Array(allPositions));
  let result:any;
- if(window.desktop?.bodyRig){nativeBusy=true;$('progress').hidden=false;$('progress-label').textContent='Объёмная привязка тела…';$<HTMLProgressElement>('progress-bar').value=0;
+ if(window.desktop?.bodyRig){$('progress').hidden=false;$('progress-label').textContent=$<HTMLSelectElement>('body-method').value==='skintokens'?'Подготовка моделей SkinTokens…':'Объёмная привязка тела…';$<HTMLProgressElement>('progress-bar').value=0;
  const off=window.desktop.onBodyProgress(p=>{$('progress-label').textContent=p.phase;$<HTMLProgressElement>('progress-bar').value=100*p.done/Math.max(1,p.total);});
  try{result=await window.desktop.bodyRig({positions:allPositions,indices:allIndices,joints:rig,method:$<HTMLSelectElement>('body-method').value});result.indices=new Uint16Array(result.indices);result.weights=new Float32Array(result.weights);}
- finally{off();nativeBusy=false;$('progress').hidden=true;}
+ finally{off();}
  }else result=await runWorker('body',{positions:new Float32Array(allPositions),indices:new Uint32Array(allIndices),joints:rig});
+ lease.assertCanApply();
  if(root!==target||sourceMeshes.some((m,i)=>meshes[i]!==m||m.geometry!==sourceGeometries[i]))throw new Error('Модель изменилась во время расчёта. Повторите привязку.');
  if(!bones.length){bones=result.rig.names.map((name:string)=>{const b=new T.Bone();b.name=name;return b;});bones.forEach((b,i)=>{const p=result.rig.parents[i];b.position.fromArray(result.rig.positions[i]);if(p>=0){b.position.sub(new T.Vector3().fromArray(result.rig.positions[p]));bones[p].add(b);}else target.add(b);});target.updateMatrixWorld(true);}
  const replacements=bindMeshSet(target,sourceMeshes,new T.Skeleton(bones),result);
@@ -304,40 +343,41 @@ function ensureFaceMask(mesh:T.Mesh){
  if(inferred.mask.some(v=>v>0)){mask=inferred.mask;masks.set(mesh,mask);showMaskInfo();colorView('mask');status('Область головы определена. Исключите кистью капюшон и волосы.');return mask;}
  throw new Error('Нажмите «Кисть: выделить» и выделите лицо без капюшона и волос.');
 }
-async function seedFaceMarkers(){
+async function seedFaceMarkers(lease:OperationLease){
  if(!activeMesh)throw new Error('Сначала откройте модель.');resetPose();const mesh=activeMesh,mask=ensureFaceMask(mesh),template=await getFaceTemplate();
+ lease.assertCanApply();
  const direction=camera.getWorldDirection(new T.Vector3()).negate().transformDirection(mesh.matrixWorld.clone().invert()).toArray() as Point3;
  const region=compactFaceRegion(mesh,mask);
  const markers=seedProportionalMarkers(template.positions,region.positions,region.indices,direction);
- landmarks.set(mesh,Object.fromEntries(markers.filter(m=>m.placed).map(m=>[m.id,m.userPos])));invalidateFace(mesh);setTool('landmark');updateMarkers();status('Созданы 13 ориентиров шаблона. Уточните глаза, губы и подбородок перед расчётом.');
+ landmarks.set(mesh,Object.fromEntries(markers.filter(m=>m.placed).map(m=>[m.id,m.userPos])));invalidateFace(mesh);setTool('landmark');updateMarkers();frameFace();status('Созданы 13 ориентиров шаблона. Уточните глаза, губы и подбородок перед расчётом.');
 }
-async function detectFaceMarkers(){
- if(!activeMesh)throw new Error('Сначала откройте модель.');if(worker||nativeBusy)throw new Error('Дождитесь завершения расчёта.');
- const desktop=desktopRequired();resetPose();const mesh=activeMesh,mask=ensureFaceMask(mesh),template=await getFaceTemplate();nativeBusy=true;detectCancelled=false;$('progress').hidden=false;
- try{const result=await detectFaceOnSurface(mesh,mask,originalMaterials.get(mesh)!,template,(input,shape)=>desktop.faceDetect({input:Array.from(input),shape:Array.from(shape)}),camera.getWorldDirection(new T.Vector3()).toArray() as Point3,message=>{$('progress-label').textContent=message;},()=>detectCancelled);
- if(detectCancelled||!meshes.includes(mesh))throw new Error('Поиск ориентиров отменён.');landmarks.set(mesh,result.landmarks);automaticAnchors.set(mesh,result.anchors);controlRigs.delete(mesh);setTool('landmark');updateMarkers();$('detection-info').textContent=`Распознано ${result.detected} точек · ${result.valid} на поверхности · ${result.anchors.length} привязок`;
- status(result.confident?'Ориентиры распознаны. Проверьте 13 точек перед расчётом.':'Распознавание неуверенное. Показаны ориентиры по пропорциям шаблона — уточните их вручную.');
- }finally{nativeBusy=false;$('progress').hidden=true;}
-}
-async function faceRig(selected=false){
- if(!activeMesh)throw new Error('Сначала откройте модель.');if(worker||nativeBusy)throw new Error('Дождитесь завершения расчёта.');
+async function detectFaceMarkers(){return withEditorOperation('Подготовка поиска ориентиров…',async lease=>{
+ if(!activeMesh)throw new Error('Сначала откройте модель.');
+ const desktop=desktopRequired();resetPose();const mesh=activeMesh,mask=ensureFaceMask(mesh),template=await getFaceTemplate();lease.assertCanApply();detectCancelled=false;
+ const result=await detectFaceOnSurface(mesh,mask,originalMaterials.get(mesh)!,template,(input,shape)=>desktop.faceDetect({input:Array.from(input),shape:Array.from(shape)}),camera.getWorldDirection(new T.Vector3()).toArray() as Point3,message=>{$('progress-label').textContent=message;},()=>detectCancelled||lease.cancelled);
+ lease.assertCanApply();if(!meshes.includes(mesh))throw new Error('Модель изменилась во время поиска ориентиров.');landmarks.set(mesh,result.landmarks);automaticAnchors.set(mesh,result.anchors);controlRigs.delete(mesh);setTool('landmark');updateMarkers();frameFace();$('detection-info').textContent=`Распознано ${result.detected} точек · ${result.valid} на поверхности · ${result.anchors.length} привязок`;
+ status(result.confident?'Ориентиры распознаны. Проверьте 13 точек перед расчётом.':result.anchors.length?`Автопривязка лица готова: ${result.anchors.length} точек. Ручные ориентиры приблизительные; их правка переключит расчёт на ручную настройку.`:'Распознавание неуверенное. Показаны ориентиры по пропорциям шаблона — уточните их вручную.');
+});}
+async function faceRig(selected=false){return withEditorOperation('Подготовка лицевого рига…',lease=>faceRigImpl(selected,lease));}
+async function faceRigImpl(selected:boolean,lease:OperationLease){
+ if(!activeMesh)throw new Error('Сначала откройте модель.');
  const desktop=desktopRequired(),mesh=activeMesh;setTool('landmark');resetPose();const mask=ensureFaceMask(mesh);let lm=landmarks.get(mesh);
- if(!lm||FACE_MARKER_CATALOG.some(m=>!lm![m.id])){await seedFaceMarkers();throw new Error('Проверьте 13 ориентиров и запустите расчёт снова.');}
- const template=await getFaceTemplate(),manual=anchorsFromMarkers(markersFromPositions(lm),template.positions);
+ if(!lm||FACE_MARKER_CATALOG.some(m=>!lm![m.id])){await seedFaceMarkers(lease);throw new Error('Проверьте 13 ориентиров и запустите расчёт снова.');}
+ const template=await getFaceTemplate();lease.assertCanApply();const manual=anchorsFromMarkers(markersFromPositions(lm),template.positions);
  const anchors=automaticAnchors.get(mesh)?.length?automaticAnchors.get(mesh)!:manual.anchors;
  const positions=Array.from(mesh.geometry.attributes.position.array),indices=mesh.geometry.index?Array.from(mesh.geometry.index.array):Array.from({length:positions.length/3},(_,i)=>i);
- nativeBusy=true;$('progress').hidden=false;$('progress-label').textContent='Подгонка шаблона лица…';$<HTMLProgressElement>('progress-bar').value=0;
+ $('progress').hidden=false;$('progress-label').textContent='Подгонка шаблона лица…';$<HTMLProgressElement>('progress-bar').value=0;
  const off=desktop.onFaceProgress(p=>{$('progress-label').textContent=p.phase;$<HTMLProgressElement>('progress-bar').value=100*p.done/Math.max(1,p.total);});
  try{
   const result=await desktop.faceRig({positions,indices,mask:Array.from(mask),landmarks:anchors.map(a=>({templateVertex:a.tmplVertex,userPos:a.target})),options:{amplitude:num('strength'),maxFitResidualPct:num('face-radius'),names:selected?[$<HTMLSelectElement>('expression').value]:undefined}});
-  if(!meshes.includes(mesh))throw new Error('Модель изменилась во время расчёта.');
+  lease.assertCanApply();if(!meshes.includes(mesh))throw new Error('Модель изменилась во время расчёта.');
   const attrs=mesh.geometry.morphAttributes.position||[];
   if(!mesh.geometry.morphTargetsRelative){const p=mesh.geometry.attributes.position;for(const attr of attrs)for(let i=0;i<attr.count;i++)for(let k=0;k<3;k++)attr.setComponent(i,k,attr.getComponent(i,k)-p.getComponent(i,k));}
   const names=Object.keys(mesh.morphTargetDictionary||{}).sort((a,b)=>mesh.morphTargetDictionary![a]-mesh.morphTargetDictionary![b]);
   for(const shape of result.shapes){const attr=new T.BufferAttribute(new Float32Array(shape.deltas),3);attr.name=shape.name;const i=names.indexOf(shape.name);if(i>=0)attrs[i]=attr;else{names.push(shape.name);attrs.push(attr);}}
   mesh.geometry.morphAttributes.position=attrs;mesh.geometry.morphTargetsRelative=true;mesh.updateMorphTargets();allMaterials(mesh).forEach(mat=>mat.needsUpdate=true);controlRigs.delete(mesh);mesh.userData.faceRig={engine:result.engine,metrics:result.metrics};
   getControlRig(mesh);setTool('face-pose');renderMorphs();colorView('');updateMarkers();positionFaceControls();status(`Лицевой риг готов: ${result.shapes.length} выражений. Тяните точки или используйте ползунки. Ошибка подгонки ${result.metrics.fitMeanResidualPct.toFixed(2)}%.`);
- }finally{off();nativeBusy=false;$('progress').hidden=true;}
+ }finally{off();}
 }
 
 function editorState(){const state:any={keys,fps:num('fps'),duration:num('duration'),masks:{},landmarks:{},automaticAnchors:{},rest:{}};meshes.forEach(m=>{state.masks[m.name]=Array.from(masks.get(m)||[]);state.landmarks[m.name]=landmarks.get(m)||{};state.automaticAnchors[m.name]=automaticAnchors.get(m)||[];});rest.forEach((r,b)=>{state.rest[b.name]={p:r.p.toArray(),q:r.q.toArray(),s:r.s.toArray()};});return state;}
@@ -359,18 +399,20 @@ bind('pose-mode',()=>{enterPoseMode();setTool('select');if(selectedBone)selectBo
 bind('rotate',()=>{setTool('select');if(selectedBone){gizmo.attach(selectedBone);gizmo.setMode('rotate');}});bind('translate',()=>{setTool('select');if(selectedBone){gizmo.attach(selectedBone);gizmo.setMode('translate');}});bind('ik',()=>{if(mode==='rest')throw new Error('ИК работает в режиме проверки позы');setTool('ik');});
 bind('weight-mode',()=>{if(tool==='weight-mode'){leaveTool();return;}resetPose();setTool('weight-mode');colorView('weight');});bind('weight-view',()=>colorView(viewColor==='weight'?'':'weight'));
 bind('select-tool',leaveTool);
-bind('landmark-mode',()=>{if(tool==='landmark'){leaveTool();return;}resetPose();setTool('landmark');status('Тяните точки левой кнопкой. Средняя кнопка вращает модель.');});
-function toggleMaskTool(next:string){if(tool===next){leaveTool();return;}resetPose();setTool(next);colorView('mask');status('Рисуйте левой кнопкой. Жёлтое — выделено. Средняя кнопка — вращение. Escape — завершить кисть.');}
+bind('landmark-mode',()=>{if(tool==='landmark'&&!automaticAnchors.get(activeMesh!)?.length){leaveTool();return;}resetPose();if(activeMesh)invalidateFace(activeMesh);setTool('landmark');status('Ручная настройка: расчёт использует видимые ориентиры. Тяните точки левой кнопкой. Средняя кнопка вращает модель.');});
+function toggleMaskTool(next:string){if(tool===next){leaveTool();return;}resetPose();setTool(next);colorView('mask');status(next.startsWith('mask-surface')?'Щёлкните левой кнопкой по поверхности. Средняя кнопка — вращение, Escape — завершить.':'Рисуйте левой кнопкой. Жёлтое — выделено. Средняя кнопка — вращение. Escape — завершить кисть.');}
+bind('mask-surface-add',()=>toggleMaskTool('mask-surface-add'));bind('mask-surface-remove',()=>toggleMaskTool('mask-surface-remove'));
 bind('mask-add',()=>toggleMaskTool('mask-add'));bind('mask-remove',()=>toggleMaskTool('mask-remove'));
+$<HTMLInputElement>('strength').oninput=()=>{$('strength-value').textContent=num('strength').toLocaleString('ru',{minimumFractionDigits:2,maximumFractionDigits:2})+' ×';};
 $<HTMLInputElement>('face-brush').oninput=()=>updateBrushCursor();$<HTMLInputElement>('brush').oninput=()=>updateBrushCursor();bind('mask-clear',()=>{if(activeMesh){masks.get(activeMesh)!.fill(0);invalidateFace(activeMesh);colorView('mask');showMaskInfo();}});bind('mask-view',()=>colorView(viewColor==='mask'?'':'mask'));
-bind('mask-default',seedFaceMarkers);bind('face-detect',detectFaceMarkers);
+bind('frame-face',frameFace);bind('mask-default',()=>withEditorOperation('Подготовка ориентиров…',seedFaceMarkers));bind('face-detect',detectFaceMarkers);
 bind('face-pose',()=>{if(tool==='face-pose'){leaveTool();return;}if(!activeMesh)throw new Error('Сначала откройте модель.');getControlRig(activeMesh);colorView('');setTool('face-pose');updateMarkers();positionFaceControls();status('Тяните точки левой кнопкой — лицо деформируется. Для записи выберите кадр и поставьте ключ.');});
 bind('mask-existing',()=>{if(!activeMesh) return;const m=activeMesh,mask=masks.get(m)!;if(!mask.some(v=>v>0))throw new Error('Сначала выделите область лица');const p=m.geometry.attributes.position;const relative=m.geometry.morphTargetsRelative;for(const attr of m.geometry.morphAttributes.position||[]){for(let i=0;i<attr.count;i++)for(let k=0;k<3;k++){const base=relative?0:p.getComponent(i,k);attr.setComponent(i,k,base+(attr.getComponent(i,k)-base)*mask[i]);}attr.needsUpdate=true;}controlRigs.delete(m);updateMarkers();status('Деформации за пределами маски обнулены');});
 $<HTMLSelectElement>('bone-list').onchange=e=>{setTool('select');selectBone(bones[Number((e.target as HTMLSelectElement).value)]);};$<HTMLSelectElement>('mesh-list').onchange=e=>selectMesh(meshes[Number((e.target as HTMLSelectElement).value)]);
 $<HTMLInputElement>('wire').onchange=e=>meshes.forEach(m=>allMaterials(m).forEach(mat=>{if('wireframe'in mat)(mat as T.MeshStandardMaterial).wireframe=(e.target as HTMLInputElement).checked;}));
 $<HTMLInputElement>('show-markers').onchange=updateMarkers;
 for(const [key,label] of Object.entries(LANDMARK_LABELS))$<HTMLSelectElement>('landmark').add(new Option(label,key));for(const [key,label] of Object.entries(ARKIT_LABELS))$<HTMLSelectElement>('expression').add(new Option(label,key));$<HTMLSelectElement>('expression').value='jawOpen';
-$<HTMLSelectElement>('landmark').onchange=()=>{if(tool==='face-pose'){updateMarkers();positionFaceControls();return;}resetPose();setTool($<HTMLSelectElement>('landmark').value?'landmark':'select');updateMarkers();};
+$<HTMLSelectElement>('landmark').onchange=()=>{if(tool==='face-pose'){updateMarkers();positionFaceControls();return;}resetPose();const manual=!!$<HTMLSelectElement>('landmark').value;if(manual&&activeMesh)invalidateFace(activeMesh);setTool(manual?'landmark':'select');updateMarkers();};
 function drawKeys(){const el=$('keys');el.innerHTML='';keys.forEach(k=>{const dot=document.createElement('i');dot.style.left=`${k.frame/num('duration')*100}%`;dot.title=`Кадр ${k.frame}`;dot.onclick=()=>seek(k.frame);el.append(dot);});$('clip-info').textContent=`${keys.length} ключей · кости и мимика`;$<HTMLInputElement>('scrub').max=String(num('duration'));$<HTMLInputElement>('frame').max=String(num('duration'));}
 function prepareMixer(){if(!root)return;stopMixer();const clips=getClips();if(!clips.length)return;mixer=new T.AnimationMixer(root);animation=mixer.clipAction(clips[0]);animation.setLoop(T.LoopOnce,1);animation.clampWhenFinished=true;animation.play();}
 function seek(frame:number){if(!playing)pauseCapture();currentFrame=Math.max(0,Math.min(num('duration'),frame));$<HTMLInputElement>('frame').value=String(Math.round(currentFrame));$<HTMLInputElement>('scrub').value=String(currentFrame);if(!mixer)prepareMixer();mixer?.setTime(currentFrame/num('fps'));root?.updateMatrixWorld(true);}
@@ -388,14 +430,14 @@ window.desktop?.onCaptureFrame(frame=>{
  if(!captureEnabled||Date.now()-frame.receivedAtMs>1000)return;
  if(latestCapture&&latestCapture.sessionId!==frame.sessionId){neutralCapture=null;captureRecording=false;$('capture-record').textContent='Записать захват в клип';$('capture-state').textContent='Новая сессия устройства: калибровка сброшена, запись остановлена.';}
  latestCapture=frame;captureLastReceived=performance.now();captureStale=false;if(!$<HTMLInputElement>('capture-live').checked)return;$('capture-state').textContent='Данные поступают';if(!root||nativeBusy||worker)return;playing=false;$('play').textContent='▶ Воспроизвести';stopMixer();
- for(const mesh of meshes)for(const [name,index] of Object.entries(mesh.morphTargetDictionary||{})){const value=frame.blendshapes[name]??0,neutral=neutralCapture?.blendshapes[name]??0;mesh.morphTargetInfluences![index]=Math.min(1,Math.max(0,(value-neutral)/Math.max(.05,1-neutral)));}
+ for(const mesh of meshes)for(const [name,index] of Object.entries(mesh.morphTargetDictionary||{})){if(!Object.hasOwn(ARKIT_LABELS,name)&&name!=='tongueOut')continue;const value=frame.blendshapes[name]??0,neutral=neutralCapture?.blendshapes[name]??0;mesh.morphTargetInfluences![index]=Math.min(1,Math.max(0,(value-neutral)/Math.max(.05,1-neutral)));}
  const head=bones.find(b=>/^(?:mixamorig[:_]?)?head$/i.test(b.name));if(head&&frame.headRotation){root.updateMatrixWorld(true);head.quaternion.fromArray(captureHeadLocalRotation({current:frame.headRotation,neutral:neutralCapture?.headRotation,restLocal:(rest.get(head)?.q||new T.Quaternion()).toArray(),modelWorld:root.getWorldQuaternion(new T.Quaternion()).toArray(),parentWorld:head.parent?.getWorldQuaternion(new T.Quaternion()).toArray(),previousLocal:head.quaternion.toArray()}));}
  if(captureRecording){const frameNumber=captureStartFrame+Math.max(0,Math.round((frame.timestampMs-captureStartTimestamp)*num('fps')/1000));if(frameNumber<=36000){keys=keys.filter(k=>k.frame!==frameNumber);keys.push(captureKey(root,frameNumber));keys.sort((a,b)=>a.frame-b.frame);if(frameNumber>num('duration'))$<HTMLInputElement>('duration').value=String(frameNumber);drawKeys();currentFrame=frameNumber;$<HTMLInputElement>('frame').value=String(frameNumber);$<HTMLInputElement>('scrub').value=String(frameNumber);}}
  renderMorphs();status(`Принимается мимика · кадр ${frame.sequence}${captureRecording?' · запись в клип':''}`);
 });
 const resize=new ResizeObserver(()=>{const el=$('viewport');camera.aspect=el.clientWidth/el.clientHeight;camera.updateProjectionMatrix();renderer.setSize(el.clientWidth,el.clientHeight);});resize.observe($('viewport'));
 let last=performance.now(),perfStart=last,frames=0;const metrics={fps:0,frameMs:0,vertices:0,startupMs:0};
-function animate(now:number){requestAnimationFrame(animate);const dt=Math.min(.1,(now-last)/1000);last=now;if(playing){currentFrame+=dt*num('fps');if(currentFrame>num('duration'))currentFrame=0;seek(currentFrame);}orbit.update();root?.updateMatrixWorld(true);const show=$<HTMLInputElement>('bones-visible').checked;if(helper)helper.visible=show;boneOverlay.visible=show;bones.forEach((b,i)=>{const dot=boneOverlay.children[i] as T.Mesh;if(dot){dot.position.copy(b.getWorldPosition(new T.Vector3()));dot.scale.setScalar(size*.005);(dot.material as T.MeshBasicMaterial).color.set(b===selectedBone?0xffdc86:0x74d9cd);}});positionFaceControls();syncMorphFields();if(captureEnabled&&captureLastReceived&&!captureStale&&now-captureLastReceived>3000){captureStale=true;$('capture-state').textContent='Нет новых данных более 3 секунд. Последняя поза сохранена.';}renderer.render(scene,camera);frames++;if(now-perfStart>1000){metrics.fps=frames*1000/(now-perfStart);metrics.frameMs=(now-perfStart)/frames;metrics.vertices=meshes.reduce((n,m)=>n+m.geometry.attributes.position.count,0);$('perf').textContent=`${metrics.fps.toFixed(0)} кадр/с · ${metrics.frameMs.toFixed(1)} мс`;frames=0;perfStart=now;}}
+function animate(now:number){requestAnimationFrame(animate);const dt=Math.min(.1,(now-last)/1000);last=now;if(playing){currentFrame+=dt*num('fps');if(currentFrame>num('duration'))currentFrame=0;seek(currentFrame);}orbit.update();root?.updateMatrixWorld(true);const show=$<HTMLInputElement>('bones-visible').checked;if(helper)helper.visible=show;boneOverlay.visible=show;bones.forEach((b,i)=>{const dot=boneOverlay.children[i] as T.Mesh;if(dot){dot.position.copy(b.getWorldPosition(new T.Vector3()));dot.scale.setScalar(size*.005);(dot.material as T.MeshBasicMaterial).color.set(b===selectedBone?0xffdc86:0x74d9cd);}});positionFaceControls();scaleFaceMarkers();syncMorphFields();if(captureEnabled&&captureLastReceived&&!captureStale&&now-captureLastReceived>3000){captureStale=true;$('capture-state').textContent='Нет новых данных более 3 секунд. Последняя поза сохранена.';}renderer.render(scene,camera);frames++;if(now-perfStart>1000){metrics.fps=frames*1000/(now-perfStart);metrics.frameMs=(now-perfStart)/frames;metrics.vertices=meshes.reduce((n,m)=>n+m.geometry.attributes.position.count,0);$('perf').textContent=`${metrics.fps.toFixed(0)} кадр/с · ${metrics.frameMs.toFixed(1)} мс`;frames=0;perfStart=now;}}
 requestAnimationFrame(animate);metrics.startupMs=performance.now();
 // Local automation interface for reproducible acceptance fixtures, never exposed to network.
 window.rigEditor={get interaction(){const r=renderer.domElement.getBoundingClientRect();return {tool,viewColor,mask:activeMesh?Array.from(masks.get(activeMesh)||[]):[],landmarks:JSON.parse(JSON.stringify(activeMesh?landmarks.get(activeMesh)||{}:{})),camera:{position:camera.position.toArray(),target:orbit.target.toArray()},projectedLandmarks:Object.fromEntries(markerOverlay.children.map(dot=>{const p=dot.position.clone().project(camera);return [dot.userData.landmark,{x:r.left+(p.x+1)*r.width/2,y:r.top+(1-p.y)*r.height/2}];})),brushVisible:!$('brush-cursor').hidden,selectedLandmark:$<HTMLSelectElement>('landmark').value};},load:async(data:number[],name:string)=>setRoot(await importModel(new Uint8Array(data).buffer,name)),bodyRig,faceRig,resetPose,get root(){return root;},get meshes(){return meshes;},get bones(){return bones;},get keys(){return keys;},get metrics(){return metrics;},setFace:(index:number,mask:number[],lm:any)=>{selectMesh(meshes[index]);masks.set(activeMesh!,new Float32Array(mask));landmarks.set(activeMesh!,migrateLandmarks(lm));invalidateFace(activeMesh!);showMaskInfo();updateMarkers();},capture:(frame:number)=>{keys=keys.filter(k=>k.frame!==frame);keys.push(captureKey(root!,frame));keys.sort((a,b)=>a.frame-b.frame);drawKeys();},export:async()=>Array.from(new Uint8Array(await inRest(()=>exportGlb(root!,getClips())))),save:async()=>Array.from(new Uint8Array(await inRest(()=>exportScene(root!,getClips(),editorState())))),restore:async(data:number[])=>{const p=await importScene(new Uint8Array(data).buffer);setRoot(p.root,p.editorState);},seek,selectBone,showModel};

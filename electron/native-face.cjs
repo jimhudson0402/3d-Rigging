@@ -29,7 +29,7 @@ function createNativeFace({resourceRoot,developmentRoot,onProgress=()=>{}}){
     if(state.cancelled)return reject(new Error('Расчёт отменён. Модель не изменена.'));
     if(failure)return reject(failure);
     let data;try{data=JSON.parse(Buffer.concat(chunks).toString('utf8'));}catch{return reject(new Error('Модуль лицевого рига не вернул корректный результат.'));}
-    if(code!==0||!data.ok){const pct=data.metrics?.fitMeanResidualPct;return reject(new Error(Number.isFinite(pct)?`Шаблон не подошёл к лицу: ошибка ${pct.toFixed(2)}%. Уточните ориентиры и область лица.`:'Не удалось подогнать шаблон лица. Проверьте маску, ориентиры и геометрию модели.'));}
+    if(code!==0||!data.ok){const mean=data.metrics?.fitMeanResidualPct,max=data.metrics?.fitMaxResidualPct;return reject(new Error(Number.isFinite(max)&&Number.isFinite(mean)?`Шаблон не подошёл к лицу: максимальная ошибка ${max.toFixed(2)}%, средняя ${mean.toFixed(2)}%. Уточните ориентиры и область лица. Кнопка «Править ориентиры» переключает расчёт на ручную настройку.`:'Не удалось подогнать шаблон лица. Проверьте маску, ориентиры и геометрию модели.'));}
     resolve(data);
    });
    child.stdin.end(payload?JSON.stringify(payload):'');

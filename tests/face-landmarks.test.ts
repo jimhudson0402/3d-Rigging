@@ -60,12 +60,13 @@ test('478 projections retain MediaPipe indexing and validity, with local-space h
  assert.equal(result.points.length,478);assert.equal(result.valid[17],0);assert.equal(Array.from(result.valid).reduce((a,b)=>a+b),477);assert.equal(result.ok,true);assert.ok(new Vector3(...result.points[0]).length()<1e-6);
 });
 
-test('Automatic anchors use actual detected pairs and reject inconsistent layouts',()=>{
- const template=new Float32Array([0,0,0,1,0,0,0,1,0,0,0,1]);
- const points:[[number,number,number],[number,number,number],[number,number,number],[number,number,number]]=[[0,0,0],[1,0,0],[0,1,0],[0,0,1]];
- const t={points,valid:new Uint8Array([1,1,1,1]),ok:true,confidence:1};
+test('Automatic anchors require twenty real pairs and reject inconsistent layouts',()=>{
+ const points:[number,number,number][]=Array.from({length:20},(_,i)=>[i%5,Math.floor(i/5),(i%3)*.2]);
+ const template=new Float32Array(points.flat());
+ const t={points,valid:new Uint8Array(20).fill(1),ok:true,confidence:1};
  const u={...t,points:points.map(p=>p.map(x=>2*x+3) as [number,number,number])};
- const result=buildAutomaticAnchors(template,t,u);assert.equal(result.anchors.length,4);assert.equal(result.rejected,false);
- const bad={...u,points:[[3,3,3],[100,3,3],[3,4,3],[3,3,3.01]] as [number,number,number][]};
+ const result=buildAutomaticAnchors(template,t,u);assert.equal(result.anchors.length,20);assert.equal(result.rejected,false);
+ const tooFew={...u,valid:new Uint8Array(20).fill(1)};tooFew.valid[0]=0;assert.equal(buildAutomaticAnchors(template,t,tooFew).anchors.length,0);
+ const bad={...u,points:u.points.map((p,i)=>i===1?[100,3,3] as [number,number,number]:p)};
  assert.equal(buildAutomaticAnchors(template,t,bad).rejected,true);
 });

@@ -98,6 +98,7 @@ export function buildAutomaticAnchors(template: ArrayLike<number>, templateDetec
     const v = nearestVertex(template, templateDetection.points[i]);
     if (v >= 0 && finite(userDetection.points[i])) anchors.push({ tmplVertex: v, target: [...userDetection.points[i]] });
   }
+  if (anchors.length < 20) return { anchors: [], residual: 1e9, rejected: true };
   const residual = constellationResidual(anchors.map(a => pointAt(template, a.tmplVertex)), anchors.map(a => a.target));
   return { anchors: residual < .15 ? anchors : [], residual, rejected: residual >= .15 };
 }

@@ -68,6 +68,12 @@ export async function prepareNativeResources(root, platform, destination) {
   if (engine.commit !== 'c27032eb4378b50ea73c05b290a6b3ef34dab2ac' || engine.solver?.backend !== 'Eigen::SimplicialLDLT' || engine.solver.regularization !== false) {
     throw new Error('Для кандидатной сборки требуется проверенный адаптер исходной точной системы, без регуляризации.');
   }
+  if (engine.nricp?.affineWarmStartCorrection !== true || engine.nricp.sourceVerbatim !== false ||
+      engine.nricp.sameObjectiveAndSchedule !== true || engine.nricp.cgIterations !== 400 || engine.nricp.cgTolerance !== 1e-6) {
+    throw new Error('Основная сборка требует задокументированного исправления начального состояния NRICP.');
+  }
+  const provenance = spawnSync(process.execPath, [path.join(root, 'scripts', 'verify-native-deps.mjs')], { cwd: root, encoding: 'utf8' });
+  if (provenance.status !== 0) throw new Error(`Не прошла проверка происхождения нативных адаптаций: ${provenance.stderr || provenance.stdout}`);
   const modelDirectory = path.join(root, 'models');
   const templateReport = JSON.parse(await readFile(path.join(modelDirectory, 'template-validation.json'), 'utf8'));
   const detectorReport = JSON.parse(await readFile(path.join(modelDirectory, 'face_landmarks.manifest.json'), 'utf8'));
@@ -80,6 +86,8 @@ export async function prepareNativeResources(root, platform, destination) {
   await mkdir(path.join(destination, 'models'), { recursive: true });
   await cp(path.join(root, 'native', 'facerig', 'build', executableName), path.join(destination, executableName));
   await cp(path.join(root, 'native', 'facerig', 'UPSTREAM.json'), path.join(destination, 'UPSTREAM.json'));
+  await cp(path.join(root, 'native', 'facerig', 'ADAPTATIONS.json'), path.join(destination, 'ADAPTATIONS.json'));
+  await cp(path.join(root, 'native', 'facerig', 'patches'), path.join(destination, 'patches'), { recursive: true });
   for (const name of ['arkit_template.bin', 'face_landmarks.onnx', 'source-manifest.json', 'template-validation.json', 'face_landmarks.manifest.json']) {
     await cp(path.join(modelDirectory, name), path.join(destination, 'models', name));
   }
@@ -93,7 +101,7 @@ export async function prepareNativeResources(root, platform, destination) {
   await cp(path.join(root, 'third_party', 'eigen'), path.join(destination, 'licenses', 'eigen'), { recursive: true });
   const onnxRuntime = await stageOnnxRuntime(root, platform, destination);
   const manifest = { platform, arch: 'x64', helper: { file: executableName, bytes: executable.length, sha256: digest(executable) },
-    solver: engine.solver, models: modelRecords, onnxRuntime };
+    solver: engine.solver, nricp: engine.nricp, models: modelRecords, onnxRuntime };
   await writeFile(path.join(destination, 'manifest.json'), JSON.stringify(manifest, null, 2));
   return manifest;
 }

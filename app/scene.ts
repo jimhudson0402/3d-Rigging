@@ -1,11 +1,12 @@
 import {
-  AnimationClip, Bone, Group, InterpolateLinear, LoadingManager, Mesh,
+  AnimationClip, Bone, BufferAttribute, BufferGeometry, Group, InterleavedBufferAttribute, InterpolateLinear, LoadingManager, Mesh,
   NumberKeyframeTrack, Object3D, Quaternion, QuaternionKeyframeTrack,
   SkinnedMesh, VectorKeyframeTrack,
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+import { deinterleaveGeometry } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export interface BoneTransform {
   position: number[];
@@ -57,6 +58,26 @@ function glbMetadata(data: ArrayBuffer): any | null {
   catch { throw new Error('Не удалось прочитать описание сцены GLB.'); }
 }
 
+/** Native rigging and editor tools consume tightly packed attribute.array data.
+ * Normalize once at the shared GLB/FBX import boundary, including scene projects.
+ * Three preserves component types/normalization; retain names and usage as well.
+ */
+function normalizeImportedGeometry(geometry: BufferGeometry): void {
+  const attributes = {...geometry.attributes};
+  const morphs = Object.fromEntries(Object.entries(geometry.morphAttributes).map(([name, values]) => [name, values?.slice()]));
+  deinterleaveGeometry(geometry);
+  const restoreMetadata = (source: BufferAttribute | InterleavedBufferAttribute, packed: BufferAttribute | InterleavedBufferAttribute) => {
+    if (source instanceof InterleavedBufferAttribute && packed instanceof BufferAttribute) {
+      packed.name = source.name;
+      packed.setUsage(source.data.usage);
+    }
+  };
+  for (const [name, source] of Object.entries(attributes)) restoreMetadata(source, geometry.attributes[name]);
+  for (const [name, values] of Object.entries(geometry.morphAttributes)) {
+    if (values) for (let i = 0; i < values.length; i++) restoreMetadata(morphs[name]![i], values[i]);
+  }
+}
+
 /** Local import. Embedded image data are retained and never rewritten to '*0.png'. */
 export async function importModel(data: ArrayBuffer, name: string): Promise<Group> {
   const extension = name.split('.').pop()?.toLowerCase();
@@ -98,6 +119,13 @@ export async function importModel(data: ArrayBuffer, name: string): Promise<Grou
       root.animations = gltf.animations;
     } else {
       root = new FBXLoader(manager).parse(data, '');
+      // FBX records centimeters per source unit; Three retains that metadata
+      // without applying it. glTF uses meters. Scale the complete imported
+      // hierarchy together so bones, bind matrices and animation stay aligned.
+      const centimetersPerUnit = Number(root.userData.unitScaleFactor);
+      if (Number.isFinite(centimetersPerUnit) && centimetersPerUnit > 0) {
+        root.scale.multiplyScalar(centimetersPerUnit / 100);
+      }
       // FBXLoader.parse returns before TextureLoader has decoded embedded images.
       // Wait so immediate export and import warnings reflect the complete model.
       if (resourcesStarted) await resourcesReady;
@@ -107,8 +135,15 @@ export async function importModel(data: ArrayBuffer, name: string): Promise<Grou
     throw new Error(`Не удалось открыть ${extension.toUpperCase()}. Проверьте целостность файла и наличие встроенных ресурсов.`);
   }
   const meshes: Mesh[] = [];
+  const normalizedGeometries = new Set<BufferGeometry>();
   root.traverse((object) => {
-    if (object instanceof Mesh && object.geometry.getAttribute('position')?.count) meshes.push(object);
+    if (object instanceof Mesh && object.geometry.getAttribute('position')?.count) {
+      if (!normalizedGeometries.has(object.geometry)) {
+        normalizeImportedGeometry(object.geometry);
+        normalizedGeometries.add(object.geometry);
+      }
+      meshes.push(object);
+    }
   });
   if (meshes.length === 0) throw new Error('В файле нет полигональной модели.');
   // Remap imported animation bindings before renaming any potentially duplicate

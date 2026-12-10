@@ -5,3 +5,4 @@
 .mask-swatch{display:inline-block;width:11px;height:11px;background:#ffdc24;border:1px solid #111;vertical-align:middle}
 #mask-legend{padding:7px 0;color:#e3dcb5}
 #select-tool{margin-bottom:5px}#landmark-mode{margin-top:10px}#mask-add,#mask-remove{flex:1;padding:7px 4px;font-size:12px}
+header[inert],aside[inert],.timeline[inert]{opacity:.65}

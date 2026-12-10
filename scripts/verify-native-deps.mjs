@@ -17,3 +17,23 @@ for (const [file, expected] of Object.entries(manifest.files)) {
 }
 console.log(JSON.stringify({ passed: true, dependency: 'Eigen', version: manifest.version, commit: manifest.commit,
   unmodifiedFiles: Object.keys(manifest.files).length, licenseMode: 'EIGEN_MPL2_ONLY required' }));
+
+const faceDirectory = path.join(root, 'native', 'facerig');
+const adaptations = JSON.parse(await readFile(path.join(faceDirectory, 'ADAPTATIONS.json'), 'utf8'));
+if (adaptations.upstreamCommit !== 'c27032eb4378b50ea73c05b290a6b3ef34dab2ac' ||
+    !adaptations.adaptations.some(item => item.id === 'nricp-affine-warm-start')) {
+  throw new Error('Отсутствует запись исправления начального состояния NRICP.');
+}
+for (const item of adaptations.adaptations) {
+  for (const [file, expected] of [[item.source, item.sourceSha256], [item.adaptedSource, item.adaptedSha256]]) {
+    if (path.isAbsolute(file) || file.split('/').includes('..')) throw new Error('Некорректный путь адаптации.');
+    const actual = createHash('sha256').update(await readFile(path.join(faceDirectory, file))).digest('hex');
+    if (actual !== expected) throw new Error(`Изменён задокументированный исходник адаптации: ${file}`);
+  }
+  if (path.isAbsolute(item.patch) || item.patch.split('/').includes('..') ||
+      !(await readFile(path.join(faceDirectory, item.patch), 'utf8')).startsWith(`--- ${item.source}\n+++ ${item.adaptedSource}\n`)) {
+    throw new Error(`Отсутствует явный патч адаптации ${item.id}.`);
+  }
+}
+console.log(JSON.stringify({ passed: true, adaptations: adaptations.adaptations.map(item => item.id),
+  sourceCommit: adaptations.upstreamCommit, originalReferencePreserved: true }));

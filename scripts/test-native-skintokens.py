@@ -79,9 +79,11 @@ def main():
 
     def run(name, command, payload):
         started = time.monotonic()
-        result = subprocess.run([str(x) for x in command], input=json.dumps(payload),
-                                text=True, capture_output=True, timeout=args.timeout)
-        args.report.with_name(args.report.stem + f'-{name}.stderr.txt').write_text(result.stderr)
+        log_path = args.report.with_name(args.report.stem + f'-{name}.stderr.txt')
+        with log_path.open('w') as log:
+            result = subprocess.run([str(x) for x in command], input=json.dumps(payload),
+                                    text=True, stdout=subprocess.PIPE, stderr=log,
+                                    timeout=args.timeout)
         output = json.loads(result.stdout)
         args.report.with_name(args.report.stem + f'-{name}.json').write_text(json.dumps(output))
         if result.returncode or not output.get('ok'):

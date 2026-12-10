@@ -52,6 +52,16 @@ if (native.platform !== 'win32' || native.arch !== 'x64' || native.helper.file !
 if (native.solver?.backend !== 'Eigen::SimplicialLDLT' || native.solver.regularization !== false || native.solver.relativeNormalTolerance !== 1e-9) {
   throw new Error('В кандидатной поставке неверный решатель исходной системы лицевого рига.');
 }
+if (native.nricp?.affineWarmStartCorrection !== true || native.nricp.sourceVerbatim !== false ||
+    native.nricp.sameObjectiveAndSchedule !== true || native.nricp.cgIterations !== 400 || native.nricp.cgTolerance !== 1e-6) {
+  throw new Error('В основной поставке отсутствует задокументированное исправление NRICP.');
+}
+const adaptations = JSON.parse(await readFile(path.join(root, 'native', 'facerig', 'ADAPTATIONS.json'), 'utf8'));
+for (const name of ['ADAPTATIONS.json', ...adaptations.adaptations.map(item => item.patch)]) {
+  if (!(await readFile(path.join(nativeDirectory, name))).equals(await readFile(path.join(root, 'native', 'facerig', name)))) {
+    throw new Error(`В пакете устарела запись изменения исходного ядра: ${name}`);
+  }
+}
 const helper = await readFile(path.join(nativeDirectory, native.helper.file));
 if (helper.length !== native.helper.bytes || digest(helper) !== native.helper.sha256 ||
     !helper.equals(await readFile(path.join(root, 'native', 'facerig', 'build', native.helper.file)))) {

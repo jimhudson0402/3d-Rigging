@@ -93,6 +93,21 @@ class Protocol(unittest.TestCase):
         self.assertGreater(len(progress), 1)
         self.assertTrue(all(p['total'] > 0 and 0 <= p['done'] <= p['total'] for p in progress))
 
+    def test_quality_gate_reports_measured_maximum_and_threshold(self):
+        request = self.request()
+        request['options'] = {'maxFitResidualPct': 1e-7}
+        proc, response = self.invoke(request)
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertFalse(response['ok'])
+        self.assertTrue(response['fitMetricsAvailable'])
+        self.assertNotIn('shapes', response)
+        metrics = response['metrics']
+        self.assertEqual(metrics['stage'], 'fit-quality-gate')
+        self.assertEqual(metrics['maxFitResidualPct'], 1e-7)
+        self.assertEqual(metrics['maxMeanResidualPct'], 2.5e-8)
+        self.assertGreater(metrics['fitMaxResidualPct'], metrics['maxFitResidualPct'])
+        self.assertGreaterEqual(metrics['fitMaxResidualPct'], metrics['fitMeanResidualPct'])
+
     def test_selected_expression_preserves_canonical_name(self):
         request = self.request()
         request['options'] = {'names': ['jawOpen']}

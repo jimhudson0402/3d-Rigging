@@ -102,6 +102,13 @@ try {
  const self=job(0);const selfCheck=verifyShapes(self.result,selfRequest,info.shapeNames);
  assert.ok(self.result.metrics.fitMeanResidualPct<1,'same-template mean fitting residual must be below 1%');
  const fidelity={};for(const shape of self.result.shapes){const original=originals[shape.name];let sourcePower=0,outPower=0,errorPower=0;for(let i=0;i<original.length;i++){sourcePower+=original[i]**2;outPower+=shape.deltas[i]**2;errorPower+=(shape.deltas[i]-original[i])**2;}fidelity[shape.name]={relativeRmsError:Math.sqrt(errorPower/Math.max(sourcePower,1e-20)),rmsAmplitudeRatio:Math.sqrt(outPower/Math.max(sourcePower,1e-20))};}
+ // Pointwise shape fidelity is independent of the fit's nearest-surface residual.
+ // The original noise floor removes small deltas, so identity is not bit-exact;
+ // a 5% RMS budget still decisively rejects the reproduced 40–94% source defect.
+ // This numerical regression does not certify eyelid closure on another head.
+ const fidelityLimit=.05,worstShape=Object.entries(fidelity).sort((a,b)=>b[1].relativeRmsError-a[1].relativeRmsError)[0];
+ assert.ok(worstShape[1].relativeRmsError<fidelityLimit,`template identity shape ${worstShape[0]} RMS error ${worstShape[1].relativeRmsError} exceeds ${fidelityLimit}`);
+ report.checks.originalTemplateShapeFidelity={passed:true,checkedShapes:51,maximumRelativeRmsError:worstShape[1].relativeRmsError,worstShape:worstShape[0],allowedRelativeRmsError:fidelityLimit};
  report.models.push({case:'licensed ICT template to itself',...self.evidence,...selfCheck,originalShapeComparison:fidelity});report.checks.originalTemplate51Shapes=true;
  const combined=job(1);const combinedCheck=verifyShapes(combined.result,combinedRequest,info.shapeNames);
  let maxHeadDifference=0;for(let s=0;s<self.result.shapes.length;s++)for(let i=0;i<selfRequest.positions.length;i++)maxHeadDifference=Math.max(maxHeadDifference,Math.abs(self.result.shapes[s].deltas[i]-combined.result.shapes[s].deltas[i]));

@@ -1,0 +1,25 @@
+{
+  "upstreamCommit": "c27032eb4378b50ea73c05b290a6b3ef34dab2ac",
+  "adaptations": [
+    {
+      "id": "nricp-affine-warm-start",
+      "source": "vendor/QtMeshEditor/src/FaceRig/NonRigidICP.cpp",
+      "sourceSha256": "c31ecd34160d14532f1e6adcadd7ef35490112d6526dff4b8acc86147c770fdc",
+      "adaptedSource": "adapter/NonRigidICPFixed.cpp",
+      "adaptedSha256": "d51357d227921e290fdacf02485af7676dfc7b27c0d53cbd4c4a345ff97ef601",
+      "patch": "patches/0001-nricp-affine-warm-start.patch",
+      "equation": "Identity linear part plus translation X-vhat maps each original homogeneous position to current X; X alone incorrectly maps to X+vhat.",
+      "unchanged": [
+        "objective",
+        "stiffness schedule",
+        "CG iteration cap400",
+        "CG tolerance1e-6",
+        "landmark weights",
+        "quality gate",
+        "template and all51 source shapes"
+      ],
+      "regression": "tests/nricp_warmstart_test.cpp",
+      "originalReferenceAvailable": true
+    }
+  ]
+}
