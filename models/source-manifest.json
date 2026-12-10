@@ -1,0 +1,332 @@
+{
+  "upstreamQtMeshEditor": "c27032eb4378b50ea73c05b290a6b3ef34dab2ac",
+  "ict_repository": "https://github.com/USC-ICT/ICT-FaceKit",
+  "ict_commit": "da5f95a607f5e6b37755b38d3385d7f2853732e5",
+  "source_files": [
+    {
+      "path": "source/ict-facekit/generic_neutral_mesh.obj",
+      "url": "https://raw.githubusercontent.com/USC-ICT/ICT-FaceKit/da5f95a607f5e6b37755b38d3385d7f2853732e5/FaceXModel/generic_neutral_mesh.obj",
+      "bytes": 2555599,
+      "sha256": "eedbc2576d8e5ea57f55255b8f98263213a1efb5431d8bfceed1d7aef10271f9"
+    },
+    {
+      "path": "source/ict-facekit/browDown_L.obj",
+      "url": "https://raw.githubusercontent.com/USC-ICT/ICT-FaceKit/da5f95a607f5e6b37755b38d3385d7f2853732e5/FaceXModel/browDown_L.obj",
+      "bytes": 2557185,
+      "sha256": "d1dcd14fc085a9e258dec62a4bfe4a31d592cce5d8918a3892c20f480653f4c1"
+    },
+    {
+      "path": "source/ict-facekit/browDown_R.obj",
+      "url": "https://raw.githubusercontent.com/USC-ICT/ICT-FaceKit/da5f95a607f5e6b37755b38d3385d7f2853732e5/FaceXModel/browDown_R.obj",
+      "bytes": 2557221,
+      "sha256": "66a2c72ab64999af168795f27182d011f52b90958c402d719d3ec8ff7d1c8939"
+    },
+    {
+      "path": "source/ict-facekit/browInnerUp_L.obj",
+      "url": "https://raw.githubusercontent.com/USC-ICT/ICT-FaceKit/da5f95a607f5e6b37755b38d3385d7f2853732e5/FaceXModel/browInnerUp_L.obj",
+      "bytes": 2557407,
+      "sha256": "81fb1625794ea36fb13303234ce06cef798acfdbc489077e22ae195a705bc92e"
+    },
+    {
+      "path": "source/ict-facekit/browInnerUp_R.obj",
+      "url": "https://raw.githubusercontent.com/USC-ICT/ICT-FaceKit/da5f95a607f5e6b37755b38d3385d7f2853732e5/FaceXModel/browInnerUp_R.obj",
+      "bytes": 2557536,
+      "sha256": "5e66b46cdad89fd1237273db2b885511688cf37636cedfdde432a4844c9109e7"
+    },
+    {
+      "path": "source/ict-facekit/browOuterUp_L.obj",
+      "url": "https://raw.githubusercontent.com/USC-ICT/ICT-FaceKit/da5f95a607f5e6b37755b38d3385d7f2853732e5/FaceXModel/browOuterUp_L.obj",
+      "bytes": 2557263,
+      "sha256": "022d5342687e51351f4cad6dd1abd42c3bb1b752d0b235bdc7fc588ab0d79c90"
+    },
+    {
+      "path": "source/ict-facekit/browOuterUp_R.obj",
+      "url": "https://raw.githubusercontent.com/USC-ICT/ICT-FaceKit/da5f95a607f5e6b37755b38d3385d7f2853732e5/FaceXModel/browOuterUp_R.obj",
+      "bytes": 2557349,
+      "sha256": "1e4722060538b274ed49ed872525d770b5bfd9262b7bce1b6310f49356f5b531"
+    },
+    {
+      "path": "source/ict-facekit/cheekPuff_L.obj",
+      "url": "https://raw.githubusercontent.com/USC-ICT/ICT-FaceKit/da5f95a607f5e6b37755b38d3385d7f2853732e5/FaceXModel/cheekPuff_L.obj",
+      "bytes": 2557393,
+      "sha256": "f53fd2bdeb8e26d0db8a684ab9c095c6bb113b74575dec329facae2799ff18c6"
+    },
+    {
+      "path": "source/ict-facekit/cheekPuff_R.obj",
+      "url": "https://raw.githubusercontent.com/USC-ICT/ICT-FaceKit/da5f95a607f5e6b37755b38d3385d7f2853732e5/FaceXModel/cheekPuff_R.obj",
+      "bytes": 2557558,
+      "sha256": "cd5b5d0f3a653a1fa31abeb65daf8fd6ffdf83a4d1bf22333a469b13b96fa801"
+    },
+    {
+      "path": "source/ict-facekit/cheekSquint_L.obj",
+      "url": "https://raw.githubusercontent.com/USC-ICT/ICT-FaceKit/da5f95a607f5e6b37755b38d3385d7f2853732e5/FaceXModel/cheekSquint_L.obj",
+      "bytes": 2557264,
+      "sha256": "572fe87f2e0cdd0a7ff868b9173d0ff08ee2bc73bf94c17b603f6e5d5b8fbe26"
+    },
+    {
+      "path": "source/ict-facekit/cheekSquint_R.obj",
+      "url": "https://raw.githubusercontent.com/USC-ICT/ICT-FaceKit/da5f95a607f5e6b37755b38d3385d7f2853732e5/FaceXModel/cheekSquint_R.obj",
+      "bytes": 2557282,
+      "sha256": "a9afa0aac432159e89eb54dbbb3139864b8cc1c4208c3c0e9c420d0d8050b99a"
+    },
+    {
+      "path": "source/ict-facekit/eyeBlink_L.obj",
+      "url": "https://raw.githubusercontent.com/USC-ICT/ICT-FaceKit/da5f95a607f5e6b37755b38d3385d7f2853732e5/FaceXModel/eyeBlink_L.obj",
+      "bytes": 2558269,
+      "sha256": "f5ed1c3072a400083b7d4f7f5cb3d73882b7ebb95c3232f957394db8cf7fe19e"
+    },
+    {
+      "path": "source/ict-facekit/eyeBlink_R.obj",
+      "url": "https://raw.githubusercontent.com/USC-ICT/ICT-FaceKit/da5f95a607f5e6b37755b38d3385d7f2853732e5/FaceXModel/eyeBlink_R.obj",
+      "bytes": 2558238,
+      "sha256": "d281ad0af03e89a70abf1214d52c295b3a279c9b35f6795938c4487f467ca003"
+    },
+    {
+      "path": "source/ict-facekit/eyeLookDown_L.obj",
+      "url": "https://raw.githubusercontent.com/USC-ICT/ICT-FaceKit/da5f95a607f5e6b37755b38d3385d7f2853732e5/FaceXModel/eyeLookDown_L.obj",
+      "bytes": 2556857,
+      "sha256": "e7da4fa6509af5da25fab1a34255889a68f06b90fd37f65c6c05e5bdbbe2f755"
+    },
+    {
+      "path": "source/ict-facekit/eyeLookDown_R.obj",
+      "url": "https://raw.githubusercontent.com/USC-ICT/ICT-FaceKit/da5f95a607f5e6b37755b38d3385d7f2853732e5/FaceXModel/eyeLookDown_R.obj",
+      "bytes": 2557046,
+      "sha256": "ac466de6decf619701f3ee7f80fa7371020d325084b41ad7f4b2840e232abf83"
+    },
+    {
+      "path": "source/ict-facekit/eyeLookIn_L.obj",
+      "url": "https://raw.githubusercontent.com/USC-ICT/ICT-FaceKit/da5f95a607f5e6b37755b38d3385d7f2853732e5/FaceXModel/eyeLookIn_L.obj",
+      "bytes": 2556734,
+      "sha256": "1e037332bc059a95d05fcb24728ae297a2d4d268ff0cf623d3647d2a4f86bd31"
+    },
+    {
+      "path": "source/ict-facekit/eyeLookIn_R.obj",
+      "url": "https://raw.githubusercontent.com/USC-ICT/ICT-FaceKit/da5f95a607f5e6b37755b38d3385d7f2853732e5/FaceXModel/eyeLookIn_R.obj",
+      "bytes": 2556912,
+      "sha256": "3d64db0e51ad28e76eff56217da401c5ee563b5e76a207cb192046465bbab14a"
+    },
+    {
+      "path": "source/ict-facekit/eyeLookOut_L.obj",
+      "url": "https://raw.githubusercontent.com/USC-ICT/ICT-FaceKit/da5f95a607f5e6b37755b38d3385d7f2853732e5/FaceXModel/eyeLookOut_L.obj",
+      "bytes": 2556671,
+      "sha256": "235739695136c40b7a2c3239a100ff75b7bfc271ae195aeb55330848c999c9c8"
+    },
+    {
+      "path": "source/ict-facekit/eyeLookOut_R.obj",
+      "url": "https://raw.githubusercontent.com/USC-ICT/ICT-FaceKit/da5f95a607f5e6b37755b38d3385d7f2853732e5/FaceXModel/eyeLookOut_R.obj",
+      "bytes": 2556899,
+      "sha256": "ac10dfa83ccaca7fd76fe96d74f8cbc80582e2ef914d1092827b54f88125650e"
+    },
+    {
+      "path": "source/ict-facekit/eyeLookUp_L.obj",
+      "url": "https://raw.githubusercontent.com/USC-ICT/ICT-FaceKit/da5f95a607f5e6b37755b38d3385d7f2853732e5/FaceXModel/eyeLookUp_L.obj",
+      "bytes": 2556663,
+      "sha256": "72ed342df43489a76e9d468df3ca7f48328f41c924af0c03d88fde9905d82848"
+    },
+    {
+      "path": "source/ict-facekit/eyeLookUp_R.obj",
+      "url": "https://raw.githubusercontent.com/USC-ICT/ICT-FaceKit/da5f95a607f5e6b37755b38d3385d7f2853732e5/FaceXModel/eyeLookUp_R.obj",
+      "bytes": 2556887,
+      "sha256": "d8ade1cab9f7f0c4ef6ec007f33e9c9df90a58c666b9aac5a784192cd389e899"
+    },
+    {
+      "path": "source/ict-facekit/eyeSquint_L.obj",
+      "url": "https://raw.githubusercontent.com/USC-ICT/ICT-FaceKit/da5f95a607f5e6b37755b38d3385d7f2853732e5/FaceXModel/eyeSquint_L.obj",
+      "bytes": 2557184,
+      "sha256": "ecb8244f083cf55fa9f0277427b8213315176a624d9ac3a09b533c7fbc68917e"
+    },
+    {
+      "path": "source/ict-facekit/eyeSquint_R.obj",
+      "url": "https://raw.githubusercontent.com/USC-ICT/ICT-FaceKit/da5f95a607f5e6b37755b38d3385d7f2853732e5/FaceXModel/eyeSquint_R.obj",
+      "bytes": 2557220,
+      "sha256": "0dffbbc651b9cdbc346ead32ba102051200c72ed8a93e7b33f07149e18390b8a"
+    },
+    {
+      "path": "source/ict-facekit/eyeWide_L.obj",
+      "url": "https://raw.githubusercontent.com/USC-ICT/ICT-FaceKit/da5f95a607f5e6b37755b38d3385d7f2853732e5/FaceXModel/eyeWide_L.obj",
+      "bytes": 2556638,
+      "sha256": "015a995b0f09783683f5575af7e4c939cd758d194d7ca2e8ffacb9ddbabf0078"
+    },
+    {
+      "path": "source/ict-facekit/eyeWide_R.obj",
+      "url": "https://raw.githubusercontent.com/USC-ICT/ICT-FaceKit/da5f95a607f5e6b37755b38d3385d7f2853732e5/FaceXModel/eyeWide_R.obj",
+      "bytes": 2556824,
+      "sha256": "4b8207f6013a751ae35affba62cc70bd6b53e046bbe48e8fd5a150450a7789ed"
+    },
+    {
+      "path": "source/ict-facekit/jawForward.obj",
+      "url": "https://raw.githubusercontent.com/USC-ICT/ICT-FaceKit/da5f95a607f5e6b37755b38d3385d7f2853732e5/FaceXModel/jawForward.obj",
+      "bytes": 2558382,
+      "sha256": "a0126b2926b69540f478e4c48f05e370868050e6c33718e53c2f17e190a3b239"
+    },
+    {
+      "path": "source/ict-facekit/jawLeft.obj",
+      "url": "https://raw.githubusercontent.com/USC-ICT/ICT-FaceKit/da5f95a607f5e6b37755b38d3385d7f2853732e5/FaceXModel/jawLeft.obj",
+      "bytes": 2557576,
+      "sha256": "5af90cd941660fb0116948866414e4321035de754b7ebec787f8144445d2d9e9"
+    },
+    {
+      "path": "source/ict-facekit/jawOpen.obj",
+      "url": "https://raw.githubusercontent.com/USC-ICT/ICT-FaceKit/da5f95a607f5e6b37755b38d3385d7f2853732e5/FaceXModel/jawOpen.obj",
+      "bytes": 2558596,
+      "sha256": "8d84355e10f48b05550980cee385bcd426f4797090da76a20de0535bb2f99f4a"
+    },
+    {
+      "path": "source/ict-facekit/jawRight.obj",
+      "url": "https://raw.githubusercontent.com/USC-ICT/ICT-FaceKit/da5f95a607f5e6b37755b38d3385d7f2853732e5/FaceXModel/jawRight.obj",
+      "bytes": 2558778,
+      "sha256": "d719335ad69a8f18797501d4728910c7a467aecbbae260923192b1bf242eec97"
+    },
+    {
+      "path": "source/ict-facekit/mouthClose.obj",
+      "url": "https://raw.githubusercontent.com/USC-ICT/ICT-FaceKit/da5f95a607f5e6b37755b38d3385d7f2853732e5/FaceXModel/mouthClose.obj",
+      "bytes": 2558396,
+      "sha256": "4a44b94c269407cf1171483d87d99d2cbdea9c66242aabf2ad0f57cb785aa193"
+    },
+    {
+      "path": "source/ict-facekit/mouthDimple_L.obj",
+      "url": "https://raw.githubusercontent.com/USC-ICT/ICT-FaceKit/da5f95a607f5e6b37755b38d3385d7f2853732e5/FaceXModel/mouthDimple_L.obj",
+      "bytes": 2557203,
+      "sha256": "189f6e01adbf1e13147fe4d505d1f3006e5ce4590ae150064b810274093d29b0"
+    },
+    {
+      "path": "source/ict-facekit/mouthDimple_R.obj",
+      "url": "https://raw.githubusercontent.com/USC-ICT/ICT-FaceKit/da5f95a607f5e6b37755b38d3385d7f2853732e5/FaceXModel/mouthDimple_R.obj",
+      "bytes": 2557190,
+      "sha256": "4cf674b98d6d34a16fab462fbd9ecb2cb5e39ccaf3f50459b9ac7d59fbd6a215"
+    },
+    {
+      "path": "source/ict-facekit/mouthFrown_L.obj",
+      "url": "https://raw.githubusercontent.com/USC-ICT/ICT-FaceKit/da5f95a607f5e6b37755b38d3385d7f2853732e5/FaceXModel/mouthFrown_L.obj",
+      "bytes": 2557212,
+      "sha256": "1bfd720ad024e5805ac8472df170c2c96c09e817e02b66f916057d6e2d31ee9b"
+    },
+    {
+      "path": "source/ict-facekit/mouthFrown_R.obj",
+      "url": "https://raw.githubusercontent.com/USC-ICT/ICT-FaceKit/da5f95a607f5e6b37755b38d3385d7f2853732e5/FaceXModel/mouthFrown_R.obj",
+      "bytes": 2557343,
+      "sha256": "ae3da92fa1dc70010c6bec810338d740287c71b8730694c97876cab5af241f74"
+    },
+    {
+      "path": "source/ict-facekit/mouthFunnel.obj",
+      "url": "https://raw.githubusercontent.com/USC-ICT/ICT-FaceKit/da5f95a607f5e6b37755b38d3385d7f2853732e5/FaceXModel/mouthFunnel.obj",
+      "bytes": 2558785,
+      "sha256": "d4f1dba04c1af5fc37452c88cc54a72f1133296c26d9abe0f8adb74dc5c2577f"
+    },
+    {
+      "path": "source/ict-facekit/mouthLeft.obj",
+      "url": "https://raw.githubusercontent.com/USC-ICT/ICT-FaceKit/da5f95a607f5e6b37755b38d3385d7f2853732e5/FaceXModel/mouthLeft.obj",
+      "bytes": 2557806,
+      "sha256": "01fb69aa8ac07c5762719c9bb2eec5372652c9f1e73509a63d01e7e60e28b885"
+    },
+    {
+      "path": "source/ict-facekit/mouthLowerDown_L.obj",
+      "url": "https://raw.githubusercontent.com/USC-ICT/ICT-FaceKit/da5f95a607f5e6b37755b38d3385d7f2853732e5/FaceXModel/mouthLowerDown_L.obj",
+      "bytes": 2557198,
+      "sha256": "8847660d51e2a72f2bce6ce9add7d58abab1cef967420db83056891291c0b2de"
+    },
+    {
+      "path": "source/ict-facekit/mouthLowerDown_R.obj",
+      "url": "https://raw.githubusercontent.com/USC-ICT/ICT-FaceKit/da5f95a607f5e6b37755b38d3385d7f2853732e5/FaceXModel/mouthLowerDown_R.obj",
+      "bytes": 2557217,
+      "sha256": "b5143ed50d41c91d80ddc8b565f6274eaf514509ec6f895797db34ca92a85b68"
+    },
+    {
+      "path": "source/ict-facekit/mouthPress_L.obj",
+      "url": "https://raw.githubusercontent.com/USC-ICT/ICT-FaceKit/da5f95a607f5e6b37755b38d3385d7f2853732e5/FaceXModel/mouthPress_L.obj",
+      "bytes": 2557371,
+      "sha256": "de2bdaf2fa7199294ff7a281cd8f6647bf5ca9a6f84588bd7f7779fff4c61396"
+    },
+    {
+      "path": "source/ict-facekit/mouthPress_R.obj",
+      "url": "https://raw.githubusercontent.com/USC-ICT/ICT-FaceKit/da5f95a607f5e6b37755b38d3385d7f2853732e5/FaceXModel/mouthPress_R.obj",
+      "bytes": 2557400,
+      "sha256": "ca8d9973b3231e51b8b76d3e7af7f7f3432959b7c37148fc25e7c643252847b6"
+    },
+    {
+      "path": "source/ict-facekit/mouthPucker.obj",
+      "url": "https://raw.githubusercontent.com/USC-ICT/ICT-FaceKit/da5f95a607f5e6b37755b38d3385d7f2853732e5/FaceXModel/mouthPucker.obj",
+      "bytes": 2558649,
+      "sha256": "9929c31025667683809f70df7dce612f72e3acfc7f9e8acb939f6636509dbc5c"
+    },
+    {
+      "path": "source/ict-facekit/mouthRight.obj",
+      "url": "https://raw.githubusercontent.com/USC-ICT/ICT-FaceKit/da5f95a607f5e6b37755b38d3385d7f2853732e5/FaceXModel/mouthRight.obj",
+      "bytes": 2559046,
+      "sha256": "e3faaf5ed51715e77122d76e8187d5ba83ea9f54e15e29c52e64f26c52e66bda"
+    },
+    {
+      "path": "source/ict-facekit/mouthRollLower.obj",
+      "url": "https://raw.githubusercontent.com/USC-ICT/ICT-FaceKit/da5f95a607f5e6b37755b38d3385d7f2853732e5/FaceXModel/mouthRollLower.obj",
+      "bytes": 2558326,
+      "sha256": "1f577e1129eef4f9e9dc26aa739c6d0f15b27253dee89af3428db6816666e910"
+    },
+    {
+      "path": "source/ict-facekit/mouthRollUpper.obj",
+      "url": "https://raw.githubusercontent.com/USC-ICT/ICT-FaceKit/da5f95a607f5e6b37755b38d3385d7f2853732e5/FaceXModel/mouthRollUpper.obj",
+      "bytes": 2558554,
+      "sha256": "a69ec7407adfd6a5f4c818179bb4604d9e506c07671976f75ac33ef8f54a1bb0"
+    },
+    {
+      "path": "source/ict-facekit/mouthShrugLower.obj",
+      "url": "https://raw.githubusercontent.com/USC-ICT/ICT-FaceKit/da5f95a607f5e6b37755b38d3385d7f2853732e5/FaceXModel/mouthShrugLower.obj",
+      "bytes": 2558293,
+      "sha256": "1eedd7831b0408bdcbc9aefe23b11803c54f81da5fc9be1fe81fc7a5117c0b88"
+    },
+    {
+      "path": "source/ict-facekit/mouthShrugUpper.obj",
+      "url": "https://raw.githubusercontent.com/USC-ICT/ICT-FaceKit/da5f95a607f5e6b37755b38d3385d7f2853732e5/FaceXModel/mouthShrugUpper.obj",
+      "bytes": 2645083,
+      "sha256": "2bd3e3f1568366f2fd84717f0f63aee9f56eed4c303fc4f234aadd81d430032c"
+    },
+    {
+      "path": "source/ict-facekit/mouthSmile_L.obj",
+      "url": "https://raw.githubusercontent.com/USC-ICT/ICT-FaceKit/da5f95a607f5e6b37755b38d3385d7f2853732e5/FaceXModel/mouthSmile_L.obj",
+      "bytes": 2556954,
+      "sha256": "91794e73cef330f1c7d1f4541723544708536b39d5dd6ed35fd8f83f676b7af4"
+    },
+    {
+      "path": "source/ict-facekit/mouthSmile_R.obj",
+      "url": "https://raw.githubusercontent.com/USC-ICT/ICT-FaceKit/da5f95a607f5e6b37755b38d3385d7f2853732e5/FaceXModel/mouthSmile_R.obj",
+      "bytes": 2556994,
+      "sha256": "3fb3de3da9f8358edbb933a65ce6e44c25a2501f30dcb240daea725b68adac84"
+    },
+    {
+      "path": "source/ict-facekit/mouthStretch_L.obj",
+      "url": "https://raw.githubusercontent.com/USC-ICT/ICT-FaceKit/da5f95a607f5e6b37755b38d3385d7f2853732e5/FaceXModel/mouthStretch_L.obj",
+      "bytes": 2644789,
+      "sha256": "9187105730bad43023c63e2a91c979091b9289dd8fc1b587885412b8f7a3d2b7"
+    },
+    {
+      "path": "source/ict-facekit/mouthStretch_R.obj",
+      "url": "https://raw.githubusercontent.com/USC-ICT/ICT-FaceKit/da5f95a607f5e6b37755b38d3385d7f2853732e5/FaceXModel/mouthStretch_R.obj",
+      "bytes": 2556437,
+      "sha256": "d985452085a19d6b3da397ca2cd2f938d8e08761d2e684e87640f3639bdf5f6d"
+    },
+    {
+      "path": "source/ict-facekit/mouthUpperUp_L.obj",
+      "url": "https://raw.githubusercontent.com/USC-ICT/ICT-FaceKit/da5f95a607f5e6b37755b38d3385d7f2853732e5/FaceXModel/mouthUpperUp_L.obj",
+      "bytes": 2645019,
+      "sha256": "d49483aca6cbbb7a559edf4865aec62970560ddf3a0d34e5b208488bff59f722"
+    },
+    {
+      "path": "source/ict-facekit/mouthUpperUp_R.obj",
+      "url": "https://raw.githubusercontent.com/USC-ICT/ICT-FaceKit/da5f95a607f5e6b37755b38d3385d7f2853732e5/FaceXModel/mouthUpperUp_R.obj",
+      "bytes": 2556207,
+      "sha256": "299e3da0f36ca80c0c74e51900b67bfe6bb5b0101aaf46ce30075064c26a7f02"
+    },
+    {
+      "path": "source/ict-facekit/noseSneer_L.obj",
+      "url": "https://raw.githubusercontent.com/USC-ICT/ICT-FaceKit/da5f95a607f5e6b37755b38d3385d7f2853732e5/FaceXModel/noseSneer_L.obj",
+      "bytes": 2557159,
+      "sha256": "47c5d66ddc1ba146480f0e43b1084f439e0e7d2af31bcec3e6a3bffc420ffa4d"
+    },
+    {
+      "path": "source/ict-facekit/noseSneer_R.obj",
+      "url": "https://raw.githubusercontent.com/USC-ICT/ICT-FaceKit/da5f95a607f5e6b37755b38d3385d7f2853732e5/FaceXModel/noseSneer_R.obj",
+      "bytes": 2557058,
+      "sha256": "c384c41331124b9cd4b99c1bbe8aef56318cae2b8db6ff0f573a7347ebbe8caa"
+    }
+  ],
+  "exporter_sha256": "42fe102bad7c5d4a94f462ca51b1d158066876ad462c9ff48d0e654940982344"
+}

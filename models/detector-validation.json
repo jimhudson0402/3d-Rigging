@@ -1,0 +1,99 @@
+{
+  "runtime": {
+    "common": "1.31.1",
+    "node": "1.31.1"
+  },
+  "inputs": [
+    {
+      "name": "input_12",
+      "isTensor": true,
+      "type": "float32",
+      "shape": [
+        "unk__2485",
+        256,
+        256,
+        3
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "name": "Identity",
+      "isTensor": true,
+      "type": "float32",
+      "shape": [
+        "unk__2486",
+        1,
+        1,
+        1434
+      ]
+    },
+    {
+      "name": "Identity_1",
+      "isTensor": true,
+      "type": "float32",
+      "shape": [
+        "unk__2487",
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "name": "Identity_2",
+      "isTensor": true,
+      "type": "float32",
+      "shape": [
+        "unk__2488",
+        1
+      ]
+    }
+  ],
+  "smoke": [
+    {
+      "name": "Identity",
+      "dims": [
+        1,
+        1,
+        1,
+        1434
+      ],
+      "type": "float32",
+      "length": 1434,
+      "finite": true,
+      "first": [
+        111.47359466552734,
+        164.77236938476562,
+        -23.08249855041504
+      ]
+    },
+    {
+      "name": "Identity_1",
+      "dims": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "type": "float32",
+      "length": 1,
+      "finite": true,
+      "first": [
+        -14.11318302154541
+      ]
+    },
+    {
+      "name": "Identity_2",
+      "dims": [
+        1,
+        1
+      ],
+      "type": "float32",
+      "length": 1,
+      "finite": true,
+      "first": [
+        0.0033378005027770996
+      ]
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+files/
+*.onnx
+*.onnx.data
+*.part

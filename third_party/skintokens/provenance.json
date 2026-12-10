@@ -1,0 +1,26 @@
+[
+  {
+    "file": "SkinTokens-LICENSE.txt",
+    "url": "https://raw.githubusercontent.com/VAST-AI-Research/SkinTokens/273b691d35989d71cd17ff2895fdc735097b92d1/LICENSE",
+    "bytes": 1073,
+    "sha256": "4f818b00ed33ed1772236c8b0acfd40e740e11e93f4d6f4f846b506b5b690789"
+  },
+  {
+    "file": "SkinTokens-MODEL-CARD.md",
+    "url": "https://huggingface.co/VAST-AI/SkinTokens/raw/79736cad0fd84de384d5eede659b4ebd24effe33/README.md",
+    "bytes": 7400,
+    "sha256": "7aadc16361d4c5280865d0b5163fbf77aeb3e3af439eacbf05e0a316c159c375"
+  },
+  {
+    "file": "Qwen3-LICENSE.txt",
+    "url": "https://huggingface.co/Qwen/Qwen3-0.6B/raw/c1899de289a04d12100db370d81485cdf75e47ca/LICENSE",
+    "bytes": 11343,
+    "sha256": "832dd9e00a68dd83b3c3fb9f5588dad7dcf337a0db50f7d9483f310cd292e92e"
+  },
+  {
+    "file": "QtMeshEditor-LICENSE.txt",
+    "url": "https://raw.githubusercontent.com/fernandotonon/QtMeshEditor/c27032eb4378b50ea73c05b290a6b3ef34dab2ac/License",
+    "bytes": 1075,
+    "sha256": "2925b1aa5b4e151e5b7cb2e790bad6990dec63a611e69d1ceee8c4c8611fc699"
+  }
+]

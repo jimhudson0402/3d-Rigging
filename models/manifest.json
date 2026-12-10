@@ -1,0 +1,40 @@
+{
+  "format": 1,
+  "qtmesheditor_version": "3.77.0",
+  "qtmesheditor_commit": "c27032eb4378b50ea73c05b290a6b3ef34dab2ac",
+  "models": [
+    {
+      "role": "template",
+      "filename": "arkit_template.bin",
+      "url": "https://huggingface.co/fernandotonon/QtMeshEditor-models/resolve/7cd04bae7aa3121f44f98b0fc710f483e3457aa9/facerig/arkit_template.bin",
+      "sha256": "f84b22e895dd1edafaf4b93165597b7e51c644fb8a27bbc121df9b84b8e74f4d",
+      "bytes": 17300948,
+      "license": "MIT",
+      "provenance": "Unmodified Qt3.77 exporter output from pinned official ICT source; byte-identical to publisher file and official Git LFS digest.",
+      "publisher_revision": "7cd04bae7aa3121f44f98b0fc710f483e3457aa9"
+    },
+    {
+      "role": "detector",
+      "filename": "face_landmarks.onnx",
+      "url": "https://huggingface.co/fernandotonon/QtMeshEditor-models/resolve/7cd04bae7aa3121f44f98b0fc710f483e3457aa9/facerig/face_landmarks.onnx",
+      "sha256": "d16e5a55e6a480284d468ee32469692464049518c311662ab3956681de31e3e9",
+      "license": "Apache-2.0",
+      "status": "verified",
+      "publisher_revision": "7cd04bae7aa3121f44f98b0fc710f483e3457aa9",
+      "bytes": 4920979,
+      "provenance": "Original publisher conversion, digest and size match official Git LFS pointer; actual 478-landmark face inference verified with ONNX Runtime 1.31.1"
+    }
+  ],
+  "licenses": [
+    {
+      "file": "third_party/face-models/ICT-FaceKit-LICENSE.txt",
+      "license": "MIT",
+      "sha256": "b20a78d8fc51657e14f3e00c8abb538d786ad00aa63210328c22565e583167e1"
+    },
+    {
+      "file": "third_party/face-models/MediaPipe-LICENSE.txt",
+      "license": "Apache-2.0",
+      "sha256": "8707eef0533987efc5b155d64761eeb6e20793f50b9bd1a68dad1cf4719d0ed8"
+    }
+  ]
+}

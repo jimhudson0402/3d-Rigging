@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { prepareNativeResources, prepareBodyResources, prepareSkinTokensResources } from './native-resources.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const platform = process.argv[2] || 'win32';
@@ -24,6 +25,16 @@ await writeFile(path.join(stage, 'package.json'), JSON.stringify({
   main: pkg.main, author: pkg.author, license: pkg.license,
 }, null, 2));
 
+const nativeStage = path.join(root, '.cache', `native-${platform}`, 'facerig');
+await rm(nativeStage, { recursive: true, force: true });
+const nativeManifest = await prepareNativeResources(root, platform, nativeStage);
+const bodyStage = path.join(root, '.cache', `native-${platform}`, 'bodyrig');
+await rm(bodyStage, { recursive: true, force: true });
+const bodyManifest = await prepareBodyResources(root, platform, bodyStage);
+const skinTokensStage = path.join(root, '.cache', `native-${platform}`, 'skintokens');
+await rm(skinTokensStage, { recursive: true, force: true });
+const skinTokensManifest = await prepareSkinTokensResources(root, platform, skinTokensStage);
+
 const packaged = await packager({
   dir: stage,
   out: path.join(root, 'release'),
@@ -37,6 +48,7 @@ const packaged = await packager({
   overwrite: true,
   asar: true,
   prune: false,
+  extraResource: [nativeStage, bodyStage, skinTokensStage],
   download: { cacheRoot: path.join(root, '..', '.electron-cache') },
 });
 
@@ -68,4 +80,4 @@ if (process.platform === 'win32') {
 const bytes = await readFile(archive);
 const hash = createHash('sha256').update(bytes).digest('hex');
 await writeFile(`${archive}.sha256`, `${hash}  ${archiveName}\n`);
-console.log(JSON.stringify({ directory: output, archive, bytes: bytes.length, sha256: hash }, null, 2));
+console.log(JSON.stringify({ directory: output, archive, bytes: bytes.length, sha256: hash, native: nativeManifest, nativeBody: bodyManifest, skinTokens: skinTokensManifest }, null, 2));

@@ -1,0 +1,1184 @@
+{
+  "descriptorOnly": true,
+  "inferenceVerified": false,
+  "bytes": 1478451,
+  "sha256": "86727721ae0ab45fbd8f17dc1a7aa25cfade97f30b6366846c716ddd206faf27",
+  "inputs": [
+    {
+      "name": "inputs_embeds",
+      "elementType": 1,
+      "shape": [
+        1,
+        "seq",
+        896
+      ]
+    },
+    {
+      "name": "past.0.key",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "past_seq",
+        128
+      ]
+    },
+    {
+      "name": "past.0.value",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "past_seq",
+        128
+      ]
+    },
+    {
+      "name": "past.1.key",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "past_seq",
+        128
+      ]
+    },
+    {
+      "name": "past.1.value",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "past_seq",
+        128
+      ]
+    },
+    {
+      "name": "past.2.key",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "past_seq",
+        128
+      ]
+    },
+    {
+      "name": "past.2.value",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "past_seq",
+        128
+      ]
+    },
+    {
+      "name": "past.3.key",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "past_seq",
+        128
+      ]
+    },
+    {
+      "name": "past.3.value",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "past_seq",
+        128
+      ]
+    },
+    {
+      "name": "past.4.key",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "past_seq",
+        128
+      ]
+    },
+    {
+      "name": "past.4.value",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "past_seq",
+        128
+      ]
+    },
+    {
+      "name": "past.5.key",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "past_seq",
+        128
+      ]
+    },
+    {
+      "name": "past.5.value",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "past_seq",
+        128
+      ]
+    },
+    {
+      "name": "past.6.key",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "past_seq",
+        128
+      ]
+    },
+    {
+      "name": "past.6.value",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "past_seq",
+        128
+      ]
+    },
+    {
+      "name": "past.7.key",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "past_seq",
+        128
+      ]
+    },
+    {
+      "name": "past.7.value",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "past_seq",
+        128
+      ]
+    },
+    {
+      "name": "past.8.key",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "past_seq",
+        128
+      ]
+    },
+    {
+      "name": "past.8.value",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "past_seq",
+        128
+      ]
+    },
+    {
+      "name": "past.9.key",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "past_seq",
+        128
+      ]
+    },
+    {
+      "name": "past.9.value",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "past_seq",
+        128
+      ]
+    },
+    {
+      "name": "past.10.key",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "past_seq",
+        128
+      ]
+    },
+    {
+      "name": "past.10.value",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "past_seq",
+        128
+      ]
+    },
+    {
+      "name": "past.11.key",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "past_seq",
+        128
+      ]
+    },
+    {
+      "name": "past.11.value",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "past_seq",
+        128
+      ]
+    },
+    {
+      "name": "past.12.key",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "past_seq",
+        128
+      ]
+    },
+    {
+      "name": "past.12.value",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "past_seq",
+        128
+      ]
+    },
+    {
+      "name": "past.13.key",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "past_seq",
+        128
+      ]
+    },
+    {
+      "name": "past.13.value",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "past_seq",
+        128
+      ]
+    },
+    {
+      "name": "past.14.key",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "past_seq",
+        128
+      ]
+    },
+    {
+      "name": "past.14.value",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "past_seq",
+        128
+      ]
+    },
+    {
+      "name": "past.15.key",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "past_seq",
+        128
+      ]
+    },
+    {
+      "name": "past.15.value",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "past_seq",
+        128
+      ]
+    },
+    {
+      "name": "past.16.key",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "past_seq",
+        128
+      ]
+    },
+    {
+      "name": "past.16.value",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "past_seq",
+        128
+      ]
+    },
+    {
+      "name": "past.17.key",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "past_seq",
+        128
+      ]
+    },
+    {
+      "name": "past.17.value",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "past_seq",
+        128
+      ]
+    },
+    {
+      "name": "past.18.key",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "past_seq",
+        128
+      ]
+    },
+    {
+      "name": "past.18.value",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "past_seq",
+        128
+      ]
+    },
+    {
+      "name": "past.19.key",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "past_seq",
+        128
+      ]
+    },
+    {
+      "name": "past.19.value",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "past_seq",
+        128
+      ]
+    },
+    {
+      "name": "past.20.key",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "past_seq",
+        128
+      ]
+    },
+    {
+      "name": "past.20.value",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "past_seq",
+        128
+      ]
+    },
+    {
+      "name": "past.21.key",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "past_seq",
+        128
+      ]
+    },
+    {
+      "name": "past.21.value",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "past_seq",
+        128
+      ]
+    },
+    {
+      "name": "past.22.key",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "past_seq",
+        128
+      ]
+    },
+    {
+      "name": "past.22.value",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "past_seq",
+        128
+      ]
+    },
+    {
+      "name": "past.23.key",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "past_seq",
+        128
+      ]
+    },
+    {
+      "name": "past.23.value",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "past_seq",
+        128
+      ]
+    },
+    {
+      "name": "past.24.key",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "past_seq",
+        128
+      ]
+    },
+    {
+      "name": "past.24.value",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "past_seq",
+        128
+      ]
+    },
+    {
+      "name": "past.25.key",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "past_seq",
+        128
+      ]
+    },
+    {
+      "name": "past.25.value",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "past_seq",
+        128
+      ]
+    },
+    {
+      "name": "past.26.key",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "past_seq",
+        128
+      ]
+    },
+    {
+      "name": "past.26.value",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "past_seq",
+        128
+      ]
+    },
+    {
+      "name": "past.27.key",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "past_seq",
+        128
+      ]
+    },
+    {
+      "name": "past.27.value",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "past_seq",
+        128
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "name": "logits",
+      "elementType": 1,
+      "shape": [
+        "MatMullogits_dim_0",
+        "seq",
+        33036
+      ]
+    },
+    {
+      "name": "present.0.key",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "total_seq",
+        128
+      ]
+    },
+    {
+      "name": "present.0.value",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "total_seq",
+        128
+      ]
+    },
+    {
+      "name": "present.1.key",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "total_seq",
+        128
+      ]
+    },
+    {
+      "name": "present.1.value",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "total_seq",
+        128
+      ]
+    },
+    {
+      "name": "present.2.key",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "total_seq",
+        128
+      ]
+    },
+    {
+      "name": "present.2.value",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "total_seq",
+        128
+      ]
+    },
+    {
+      "name": "present.3.key",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "total_seq",
+        128
+      ]
+    },
+    {
+      "name": "present.3.value",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "total_seq",
+        128
+      ]
+    },
+    {
+      "name": "present.4.key",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "total_seq",
+        128
+      ]
+    },
+    {
+      "name": "present.4.value",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "total_seq",
+        128
+      ]
+    },
+    {
+      "name": "present.5.key",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "total_seq",
+        128
+      ]
+    },
+    {
+      "name": "present.5.value",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "total_seq",
+        128
+      ]
+    },
+    {
+      "name": "present.6.key",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "total_seq",
+        128
+      ]
+    },
+    {
+      "name": "present.6.value",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "total_seq",
+        128
+      ]
+    },
+    {
+      "name": "present.7.key",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "total_seq",
+        128
+      ]
+    },
+    {
+      "name": "present.7.value",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "total_seq",
+        128
+      ]
+    },
+    {
+      "name": "present.8.key",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "total_seq",
+        128
+      ]
+    },
+    {
+      "name": "present.8.value",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "total_seq",
+        128
+      ]
+    },
+    {
+      "name": "present.9.key",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "total_seq",
+        128
+      ]
+    },
+    {
+      "name": "present.9.value",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "total_seq",
+        128
+      ]
+    },
+    {
+      "name": "present.10.key",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "total_seq",
+        128
+      ]
+    },
+    {
+      "name": "present.10.value",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "total_seq",
+        128
+      ]
+    },
+    {
+      "name": "present.11.key",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "total_seq",
+        128
+      ]
+    },
+    {
+      "name": "present.11.value",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "total_seq",
+        128
+      ]
+    },
+    {
+      "name": "present.12.key",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "total_seq",
+        128
+      ]
+    },
+    {
+      "name": "present.12.value",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "total_seq",
+        128
+      ]
+    },
+    {
+      "name": "present.13.key",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "total_seq",
+        128
+      ]
+    },
+    {
+      "name": "present.13.value",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "total_seq",
+        128
+      ]
+    },
+    {
+      "name": "present.14.key",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "total_seq",
+        128
+      ]
+    },
+    {
+      "name": "present.14.value",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "total_seq",
+        128
+      ]
+    },
+    {
+      "name": "present.15.key",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "total_seq",
+        128
+      ]
+    },
+    {
+      "name": "present.15.value",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "total_seq",
+        128
+      ]
+    },
+    {
+      "name": "present.16.key",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "total_seq",
+        128
+      ]
+    },
+    {
+      "name": "present.16.value",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "total_seq",
+        128
+      ]
+    },
+    {
+      "name": "present.17.key",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "total_seq",
+        128
+      ]
+    },
+    {
+      "name": "present.17.value",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "total_seq",
+        128
+      ]
+    },
+    {
+      "name": "present.18.key",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "total_seq",
+        128
+      ]
+    },
+    {
+      "name": "present.18.value",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "total_seq",
+        128
+      ]
+    },
+    {
+      "name": "present.19.key",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "total_seq",
+        128
+      ]
+    },
+    {
+      "name": "present.19.value",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "total_seq",
+        128
+      ]
+    },
+    {
+      "name": "present.20.key",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "total_seq",
+        128
+      ]
+    },
+    {
+      "name": "present.20.value",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "total_seq",
+        128
+      ]
+    },
+    {
+      "name": "present.21.key",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "total_seq",
+        128
+      ]
+    },
+    {
+      "name": "present.21.value",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "total_seq",
+        128
+      ]
+    },
+    {
+      "name": "present.22.key",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "total_seq",
+        128
+      ]
+    },
+    {
+      "name": "present.22.value",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "total_seq",
+        128
+      ]
+    },
+    {
+      "name": "present.23.key",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "total_seq",
+        128
+      ]
+    },
+    {
+      "name": "present.23.value",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "total_seq",
+        128
+      ]
+    },
+    {
+      "name": "present.24.key",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "total_seq",
+        128
+      ]
+    },
+    {
+      "name": "present.24.value",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "total_seq",
+        128
+      ]
+    },
+    {
+      "name": "present.25.key",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "total_seq",
+        128
+      ]
+    },
+    {
+      "name": "present.25.value",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "total_seq",
+        128
+      ]
+    },
+    {
+      "name": "present.26.key",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "total_seq",
+        128
+      ]
+    },
+    {
+      "name": "present.26.value",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "total_seq",
+        128
+      ]
+    },
+    {
+      "name": "present.27.key",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "total_seq",
+        128
+      ]
+    },
+    {
+      "name": "present.27.value",
+      "elementType": 1,
+      "shape": [
+        1,
+        8,
+        "total_seq",
+        128
+      ]
+    }
+  ],
+  "operators": {
+    "Identity": 111,
+    "Concat": 340,
+    "Shape": 398,
+    "Constant": 2502,
+    "Gather": 340,
+    "Cast": 403,
+    "Range": 2,
+    "Add": 256,
+    "Unsqueeze": 854,
+    "LessOrEqual": 1,
+    "Reshape": 226,
+    "ConstantOfShape": 58,
+    "Mul": 538,
+    "Equal": 58,
+    "Where": 59,
+    "Expand": 58,
+    "MatMul": 254,
+    "Transpose": 141,
+    "Cos": 1,
+    "Sin": 1,
+    "Pow": 113,
+    "ReduceMean": 113,
+    "Sqrt": 113,
+    "Div": 169,
+    "Slice": 112,
+    "Neg": 56,
+    "Softmax": 28,
+    "Sigmoid": 28
+  },
+  "domains": [
+    ""
+  ],
+  "externalFiles": [
+    "decoder.onnx.data"
+  ]
+}

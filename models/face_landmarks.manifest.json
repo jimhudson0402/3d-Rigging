@@ -1,0 +1,11 @@
+{
+  "file": "face_landmarks.onnx",
+  "bytes": 4920979,
+  "sha256": "d16e5a55e6a480284d468ee32469692464049518c311662ab3956681de31e3e9",
+  "sourceUrl": "https://huggingface.co/fernandotonon/QtMeshEditor-models/resolve/7cd04bae7aa3121f44f98b0fc710f483e3457aa9/facerig/face_landmarks.onnx",
+  "license": "Apache-2.0",
+  "publisherRevision": "7cd04bae7aa3121f44f98b0fc710f483e3457aa9",
+  "publisherDigestVerified": true,
+  "runtimeValidation": "detector-validation.json",
+  "actualFaceValidation": "detector-face-validation.json"
+}

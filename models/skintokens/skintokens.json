@@ -1,0 +1,68 @@
+{
+  "schema": "qtmesh-skintokens-onnx-v1",
+  "num_points": 8192,
+  "tokens_per_skin": 4,
+  "tokens_skin_cond": 384,
+  "vae_latent_channels": 512,
+  "fsq_codebook_size": 32768,
+  "tokenizer": {
+    "num_discrete": 256,
+    "continuous_range": [
+      -1,
+      1
+    ],
+    "token_id_branch": 256,
+    "token_id_bos": 257,
+    "token_id_eos": 258,
+    "token_id_pad": 259,
+    "token_id_spring": 260,
+    "token_id_cls_none": 263,
+    "cls_token_id": {
+      "rignet": 264,
+      "vroid": 265,
+      "articulation": 266
+    },
+    "parts_token_id": {
+      "body": 261,
+      "hand": 262
+    },
+    "vocab_size": 267
+  },
+  "llm": {
+    "hidden_size": 896,
+    "num_hidden_layers": 28,
+    "num_key_value_heads": 8,
+    "head_dim": 128,
+    "full_vocab_size": 33036,
+    "global_eos": 33035
+  },
+  "transform_config": {
+    "augments": [
+      {
+        "__target__": "trim"
+      },
+      {
+        "__target__": "affine",
+        "normalize_into": [
+          -1.0,
+          1.0
+        ]
+      },
+      {
+        "__target__": "normalize"
+      }
+    ],
+    "order": {
+      "skeleton_path": {
+        "vroid": "./configs/skeleton/vroid.yaml",
+        "mixamo": "./configs/skeleton/mixamo.yaml"
+      }
+    },
+    "sampler": {
+      "__target__": "mix",
+      "num_samples": 54000,
+      "num_vertex_samples": 16384
+    }
+  },
+  "license": "MIT (code+weights, VAST-AI/SkinTokens); Qwen3-0.6B Apache-2.0"
+}

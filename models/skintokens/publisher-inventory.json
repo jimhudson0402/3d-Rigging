@@ -1,0 +1,47 @@
+{
+  "publisherRevision": "7cd04bae7aa3121f44f98b0fc710f483e3457aa9",
+  "files": [
+    {
+      "path": "skintokens/decoder.onnx",
+      "bytes": 1478451,
+      "sha256": "86727721ae0ab45fbd8f17dc1a7aa25cfade97f30b6366846c716ddd206faf27",
+      "type": "file"
+    },
+    {
+      "path": "skintokens/decoder.onnx.data",
+      "bytes": 1659811328,
+      "sha256": "8bd78758af8b5edf72b5f86e01a85b7d13cfcfbdc391957f005678cb6b530b0c",
+      "type": "file"
+    },
+    {
+      "path": "skintokens/embed.onnx",
+      "bytes": 118401221,
+      "sha256": "7f69b5237e0a692a60fa5dd1ec2160d11c2aaec22ae03440e7a675be93403a41",
+      "type": "file"
+    },
+    {
+      "path": "skintokens/mesh_cond.onnx",
+      "bytes": 116163067,
+      "sha256": "f3a8b9a850f2631ba1bf33ac70dec3bf26cfc5e4e376312f3ff80c54dbfedb88",
+      "type": "file"
+    },
+    {
+      "path": "skintokens/skin_decode.onnx",
+      "bytes": 313665902,
+      "sha256": "47ac01547dc40e32dbe09177d469628495efd46cf79e4824f3fe096666a2c99a",
+      "type": "file"
+    },
+    {
+      "path": "skintokens/skintokens.json",
+      "bytes": 1408,
+      "sha256": null,
+      "type": "file"
+    },
+    {
+      "path": "skintokens/vae_cond.onnx",
+      "bytes": 87240897,
+      "sha256": "ab54ae6878ccd0c74e73e5be1491d012fe9281d9c1fd2d0ae039fc5ef49a2762",
+      "type": "file"
+    }
+  ]
+}

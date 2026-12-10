@@ -1,0 +1,27 @@
+{
+  "project": "QtMeshEditor",
+  "tag": "3.77.0",
+  "commit": "c27032eb4378b50ea73c05b290a6b3ef34dab2ac",
+  "url": "https://github.com/fernandotonon/QtMeshEditor/tree/3.77.0",
+  "license": "MIT",
+  "unmodifiedSources": {
+    "src/GeodesicVoxelBind.cpp": "36d8649e0d75477e2774a3f19912cc96740dbfa104de2274efb4afed105a66de",
+    "src/GeodesicVoxelBind.h": "d24553e9fcba572133409a08400a407d182cce9bfac69b671a9900407d901c65",
+    "src/SkinWeightsPost.cpp": "bb70a92b1668f61ff00c7eb17ad4179a9e6ecbbba9dde64fdc8ce87966e8bb81",
+    "src/SkinWeightsPost.h": "4303372a74095c7e0ae31db32ce0ee602961025a667b2b81c41c2be125b6e0fe"
+  },
+  "extractedSource": {
+    "file": "src/SkinWeights.cpp",
+    "sha256": "97ea5204d7c9cb4ec0a5e6c32e166bdc1b66f27cac24d34551ff2570c3cdb2fb",
+    "fragment": "namespace helpers and first pure-data computeWeights overload",
+    "fragmentSha256": "a094785a58a32b692de7b09e6096dc124d96417513fe00ef2e9736cf463d290d"
+  },
+  "adaptation": "Only transport, Qt data declarations/string alias, input validation. Original geodesic voxel + inverse-distance fallback + original post passes.",
+  "additionalExtractedFragments": [
+    {
+      "file": "src/SkinWeights.cpp",
+      "fragment": "SkinTokens geodesic localisation loop",
+      "fragmentSha256": "6e0598966a5fefd1ac42e8bf30cb69b01794e516d72949f84693d7573884bfc3"
+    }
+  ]
+}

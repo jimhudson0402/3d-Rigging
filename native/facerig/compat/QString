@@ -1,0 +1,5 @@
+#pragma once
+// QtMeshEditor's numerical core only stores/copies shape names. This alias
+// preserves those data fields without linking Qt. No algorithm is adapted.
+#include <string>
+using QString = std::string;

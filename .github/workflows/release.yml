@@ -4,6 +4,12 @@ on:
   push:
     branches: [release/masterrig-download]
   workflow_dispatch:
+    inputs:
+      validate_only:
+        description: Build and verify the candidate without uploading to a release
+        required: true
+        default: true
+        type: boolean
 
 permissions:
   contents: write
@@ -13,12 +19,17 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  RELEASE_TAG: v0.1.1-preview.1
+  RELEASE_TAG: v0.2.0-preview.1
+  ONNXRUNTIME_NODE_INSTALL: skip
+  ORT_DISABLE_TELEMETRY: '1'
+  PYTHONUTF8: '1'
+  PYTHONIOENCODING: utf-8
+  CI_VALIDATE_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.validate_only && 'true' || 'false' }}
 
 jobs:
   windows:
     runs-on: windows-2022
-    timeout-minutes: 30
+    timeout-minutes: 240
     defaults:
       run:
         shell: pwsh
@@ -43,6 +54,37 @@ jobs:
           if ($tests.Count -eq 0) { throw 'No tests found.' }
           & node --import tsx --test @tests
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify original source and models, then build the native Windows core
+        run: |
+          python native/facerig/tests/verify_sources.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node scripts/verify-native-deps.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python scripts/fetch-face-models.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run build:native
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Force validation | Out-Null
+          & native/facerig/build/qtmesh-facerig.exe --self-test | Set-Content -Encoding utf8 validation/native-self-test.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $report = Get-Content -Raw validation/native-self-test.json | ConvertFrom-Json
+          if (!$report.passed -or $report.testCount -ne 8) { throw 'Original native numerical self-tests did not pass.' }
+          python native/facerig/tests/test_helper.py native/facerig/build/qtmesh-facerig.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & native/facerig/build/qtmesh-facerig-reference.exe --self-test | Set-Content -Encoding utf8 validation/native-reference-self-test.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $reference = Get-Content -Raw validation/native-reference-self-test.json | ConvertFrom-Json
+          if (!$reference.passed -or $reference.testCount -ne 8) { throw 'Original CG reference self-tests did not pass.' }
+          & native/facerig/build/qtmesh-facerig-solver-test.exe | Set-Content -Encoding utf8 validation/direct-solver-test.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $solver = Get-Content -Raw validation/direct-solver-test.json | ConvertFrom-Json
+          if (!$solver.passed -or $solver.checks.Count -ne 6) { throw 'Exact sparse factorization solver checks did not pass.' }
+          & native/facerig/build/qtmesh-facerig-transfer-test.exe models/arkit_template.bin | Set-Content -Encoding utf8 validation/direct-transfer-test.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $transfer = Get-Content -Raw validation/direct-transfer-test.json | ConvertFrom-Json
+          if (!$transfer.passed -or $transfer.shapeCount -ne 51 -or $transfer.referenceFallbacks -ne 0 -or $transfer.factorizations -ne 1 -or $transfer.directSolves -lt 153 -or $transfer.maximumRelativeNormalResidual -gt 1e-9 -or $transfer.worstRelativeRmsError -ge 0.001) {
+            throw 'The exact transfer system did not preserve all original 51 template shapes.'
+          }
       - name: Build renderer and generate the public synthetic fixture
         run: |
           npm run build
@@ -55,6 +97,57 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node scripts/verify-package.mjs | Set-Content -Encoding utf8 validation/windows-package.json
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Execute the original ONNX model through the packaged Electron CPU runtime
+        env:
+          ELECTRON_RUN_AS_NODE: '1'
+        run: |
+          $env:RIG_NATIVE_RESOURCE_DIR = Join-Path $env:GITHUB_WORKSPACE 'release/MasterRig-win32-x64/resources/facerig'
+          & (Join-Path $env:GITHUB_WORKSPACE 'release/MasterRig-win32-x64/MasterRig.exe') scripts/verify-onnx-runtime.cjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $report = Get-Content -Raw validation/onnx-runtime-check.json | ConvertFrom-Json
+          $package = Get-Content -Raw validation/windows-package.json | ConvertFrom-Json
+          $source = Get-Content -Raw package.json | ConvertFrom-Json
+          $model = $package.native.models | Where-Object { $_.file -eq 'face_landmarks.onnx' }
+          if (!$report.passed -or $report.platform -ne 'win32' -or $report.electron -ne $source.devDependencies.electron -or !$report.packaged -or $report.executionProvider -ne 'cpu' -or $report.modelSha256 -ne $model.sha256) {
+            throw 'The packaged original ONNX model did not run through the Electron CPU runtime.'
+          }
+      - name: Verify the packaged original body binding, UV seams and cancellation
+        run: |
+          $binary = [System.IO.Path]::GetFullPath((Join-Path $env:GITHUB_WORKSPACE 'release/MasterRig-win32-x64/resources/bodyrig/qtmesh-bodyrig.exe'))
+          python native/bodyrig/tests/test_helper.py --binary $binary --report validation/native-body-tests.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $report = Get-Content -Raw validation/native-body-tests.json | ConvertFrom-Json
+          if (!$report.passed -or $report.binary -ne $binary -or $report.platform -ne 'win32' -or !$report.windowsExecuted -or $report.engine.commit -ne 'c27032eb4378b50ea73c05b290a6b3ef34dab2ac' -or $report.tests.Count -lt 7) {
+            throw 'The packaged original body binding suite did not pass.'
+          }
+          foreach ($test in $report.tests) {
+            if (!$test.passed) { throw "Original body binding check failed: $($test.name)" }
+          }
+      - name: Start the packaged SkinTokens helper and verify its original numerical helpers
+        run: |
+          & (Join-Path $env:GITHUB_WORKSPACE 'release/MasterRig-win32-x64/resources/skintokens/qtmesh-skintokens.exe') --self-test | Set-Content -Encoding utf8 validation/skintokens-self-test.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $report = Get-Content -Raw validation/skintokens-self-test.json | ConvertFrom-Json
+          if (!$report.ok -or !$report.passed -or $report.checks -lt 7 -or $report.engine.commit -ne 'c27032eb4378b50ea73c05b290a6b3ef34dab2ac') {
+            throw 'The packaged SkinTokens numerical helper checks did not pass.'
+          }
+          # This self-test does not replace the separate real model inference gate.
+      - name: Verify the full pinned SkinTokens model pack and real five-graph inference
+        timeout-minutes: 30
+        run: |
+          $models = Join-Path $env:RUNNER_TEMP 'masterrig-skintokens-models'
+          python scripts/fetch-skintokens-models.py --output-dir $models
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python scripts/fetch-skintokens-models.py --output-dir $models --verify-only
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $helper = Join-Path $env:GITHUB_WORKSPACE 'release/MasterRig-win32-x64/resources/skintokens/qtmesh-skintokens.exe'
+          $body = Join-Path $env:GITHUB_WORKSPACE 'release/MasterRig-win32-x64/resources/bodyrig/qtmesh-bodyrig.exe'
+          python scripts/test-native-skintokens.py --require-models --models $models --helper $helper --body-helper $body --report validation/skintokens-native-inference.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $report = Get-Content -Raw validation/skintokens-native-inference.json | ConvertFrom-Json
+          if (!$report.passed -or $report.skipped -or $report.errors.Count -ne 0 -or $report.platform -notlike 'Windows*' -or $report.engine.commit -ne 'c27032eb4378b50ea73c05b290a6b3ef34dab2ac' -or $report.engine.provider -ne 'CPUExecutionProvider' -or !$report.localisationMetrics.localisationApplied) {
+            throw 'The packaged original SkinTokens inference and body localisation did not pass.'
+          }
       - name: Install isolated desktop test tooling
         run: |
           $tooling = Join-Path $env:RUNNER_TEMP 'masterrig-playwright'
@@ -92,7 +185,95 @@ jobs:
           if ($report.executable -ne $env:RIG_EXECUTABLE -or !$report.fixture.projectOwned -or $report.fixture.userAsset) {
             throw 'The interaction check must use the packaged executable and project-owned fixture.'
           }
+      - name: Verify original body rig, rest edits, rebind, IK and reset in Windows UI
+        env:
+          RIG_SOFTWARE_RENDERING: '1'
+          RIG_BODY_USER_FILE: ''
+        run: |
+          $env:RIG_EXECUTABLE = Join-Path $env:GITHUB_WORKSPACE 'release/MasterRig-win32-x64/MasterRig.exe'
+          node scripts/body-workflow-acceptance.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $report = Get-Content -Raw validation/body-workflow.json | ConvertFrom-Json
+          if (!$report.passed -or $report.platform -ne 'win32' -or !$report.windowsExecuted -or $report.errors.Count -ne 0 -or $report.executable -ne $env:RIG_EXECUTABLE -or $report.userAsset) {
+            throw 'The packaged Windows original body UI workflow did not pass.'
+          }
+          if ($report.checks.synthetic.engine.algorithmUsed -ne 'geodesic-voxel' -or $report.checks.synthetic.engine.engine.commit -ne 'c27032eb4378b50ea73c05b290a6b3ef34dab2ac') {
+            throw 'The body UI workflow did not use the original native volume binding.'
+          }
+      - name: Validate all 51 original morphs, excluded body and real cancellation
+        timeout-minutes: 90
+        env:
+          RIG_HEAD_FIXTURE: ''
+        run: |
+          $env:RIG_NATIVE_EXECUTABLE = Join-Path $env:GITHUB_WORKSPACE 'release/MasterRig-win32-x64/resources/facerig/qtmesh-facerig.exe'
+          $env:RIG_TEMPLATE_PATH = Join-Path $env:GITHUB_WORKSPACE 'release/MasterRig-win32-x64/resources/facerig/models/arkit_template.bin'
+          node scripts/native-face-acceptance.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $report = Get-Content -Raw validation/native-face-acceptance.json | ConvertFrom-Json
+          $package = Get-Content -Raw validation/windows-package.json | ConvertFrom-Json
+          $template = $package.native.models | Where-Object { $_.file -eq 'arkit_template.bin' }
+          if (!$report.passed -or $report.platform -ne 'win32' -or !$report.windowsExecuted -or $report.errors.Count -ne 0 -or $report.executable -ne $env:RIG_NATIVE_EXECUTABLE -or $report.templateSha256 -ne $template.sha256) {
+            throw 'The packaged original native face pipeline did not pass.'
+          }
+          foreach ($check in @('authenticTemplate', 'realCalculationCancellation', 'originalTemplate51Shapes', 'combinedBodyIsolation')) {
+            if (!$report.checks.$check) { throw "Missing or failed original face pipeline check: $check" }
+          }
+          if ($report.models.Count -ne 2) { throw 'Both public template and combined-body cases are required.' }
+          foreach ($model in $report.models) {
+            if ($model.shapeCount -ne 51 -or $model.outsideMoved -ne 0 -or !$model.finite -or $model.code -ne 0) {
+              throw 'The original face output must contain all 51 finite shapes with no movement outside the mask.'
+            }
+          }
+      - name: Exercise original face detection, native rig, pointer posing, animation and capture in Windows UI
+        timeout-minutes: 100
+        env:
+          RIG_SOFTWARE_RENDERING: '1'
+        run: |
+          $env:RIG_EXECUTABLE = Join-Path $env:GITHUB_WORKSPACE 'release/MasterRig-win32-x64/MasterRig.exe'
+          $env:RIG_NATIVE_EXECUTABLE = Join-Path $env:GITHUB_WORKSPACE 'release/MasterRig-win32-x64/resources/facerig/qtmesh-facerig.exe'
+          $env:RIG_TEMPLATE_PATH = Join-Path $env:GITHUB_WORKSPACE 'release/MasterRig-win32-x64/resources/facerig/models/arkit_template.bin'
+          node scripts/face-workflow-acceptance.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $report = Get-Content -Raw validation/face-workflow.json | ConvertFrom-Json
+          if (!$report.passed -or $report.platform -ne 'win32' -or !$report.windowsExecuted -or $report.errors.Count -ne 0 -or $report.executable -ne $env:RIG_EXECUTABLE) {
+            throw 'The complete original face workflow did not pass in the packaged Windows application.'
+          }
+          foreach ($check in @('paintedMask', 'proportionalLandmarks', 'automaticDetection', 'nativeFaceRig', 'pointerPose', 'timeline', 'saveReopen', 'export', 'capture')) {
+            if (!$report.checks.$check) { throw "Missing or failed complete face workflow check: $check" }
+          }
+          if ($report.fixture.inputMorphs -ne 0 -or $report.fixture.vertices -ne 26719 -or $report.checks.nativeFaceRig.shapeCount -ne 51 -or $report.checks.export.shapeCount -ne 51 -or !$report.checks.export.morphAnimation -or !$report.checks.saveReopen.maskAndLandmarksPreserved -or !$report.checks.pointerPose.restLandmarksUnchanged -or !$report.checks.capture.stopped) {
+            throw 'Original face generation, rest landmarks, saved scene, animated export or capture lifecycle was not verified.'
+          }
+      - name: Preserve candidate package and public fixture reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: masterrig-windows-candidate-${{ github.run_id }}
+          if-no-files-found: warn
+          retention-days: 7
+          compression-level: 0
+          path: |
+            release/MasterRig-win32-x64.zip
+            release/MasterRig-win32-x64.zip.sha256
+            validation/windows-package.json
+            validation/electron-packaged-smoke.json
+            validation/interaction-acceptance.json
+            validation/ci-smoke-fixture.json
+            validation/native-self-test.json
+            validation/native-reference-self-test.json
+            validation/direct-solver-test.json
+            validation/direct-transfer-test.json
+            validation/native-body-tests.json
+            validation/body-workflow.json
+            validation/skintokens-self-test.json
+            validation/skintokens-native-inference.json
+            validation/onnx-runtime-check.json
+            validation/native-face-acceptance.json
+            validation/face-workflow.json
+            validation/*-progress.json
+            validation/*.png
       - name: Upload to the existing draft without publishing
+        if: env.CI_VALIDATE_ONLY != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -109,5 +290,16 @@ jobs:
             validation/electron-packaged-smoke.json `
             validation/interaction-acceptance.json `
             validation/ci-smoke-fixture.json `
+            validation/native-self-test.json `
+            validation/native-reference-self-test.json `
+            validation/direct-solver-test.json `
+            validation/direct-transfer-test.json `
+            validation/native-body-tests.json `
+            validation/body-workflow.json `
+            validation/skintokens-self-test.json `
+            validation/skintokens-native-inference.json `
+            validation/native-face-acceptance.json `
+            validation/onnx-runtime-check.json `
+            validation/face-workflow.json `
             docs/qa-computer-use.md
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

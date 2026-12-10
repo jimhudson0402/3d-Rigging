@@ -1,0 +1,14 @@
+[
+  {
+    "file": "arkit_template.bin",
+    "repo_revision": "7cd04bae7aa3121f44f98b0fc710f483e3457aa9",
+    "publisher_lfs_sha256": "f84b22e895dd1edafaf4b93165597b7e51c644fb8a27bbc121df9b84b8e74f4d",
+    "publisher_lfs_size": 17300948
+  },
+  {
+    "file": "face_landmarks.onnx",
+    "repo_revision": "7cd04bae7aa3121f44f98b0fc710f483e3457aa9",
+    "publisher_lfs_sha256": "d16e5a55e6a480284d468ee32469692464049518c311662ab3956681de31e3e9",
+    "publisher_lfs_size": 4920979
+  }
+]

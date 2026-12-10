@@ -1,0 +1,35 @@
+{
+  "repository": "https://github.com/fernandotonon/QtMeshEditor",
+  "tag": "3.77.0",
+  "commit": "c27032eb4378b50ea73c05b290a6b3ef34dab2ac",
+  "license": "MIT",
+  "adapter": "scripts/adapt-skintokens-native.py",
+  "changes": [
+    "Qt paths/downloader replaced with explicit local directory, no helper network",
+    "Qt JSON and error strings replaced with nlohmann::json/std::string",
+    "CPU ONNX session thread count is explicit; original all-graph optimization and no spinning; telemetry disabled",
+    "Numerical helper and inference bodies retained from original C++ source"
+  ],
+  "files": [
+    {
+      "file": "vendor/QtMeshEditor/SkinTokensPredictor.cpp",
+      "sha256": "51b87c3098afa6d1c6476f6249b453ec166e569debe819eb8afcbe0cddc77117"
+    },
+    {
+      "file": "vendor/QtMeshEditor/License",
+      "sha256": "2925b1aa5b4e151e5b7cb2e790bad6990dec63a611e69d1ceee8c4c8611fc699"
+    },
+    {
+      "file": "vendor/QtMeshEditor/SkinTokensPredictor.h",
+      "sha256": "7283d921e993f50a60097fd97c7f0a3d338f119cdf2dc5560b2bded143f567d5"
+    },
+    {
+      "file": "adapter/SkinTokensPredictor.h",
+      "sha256": "6b8dd0c1a70db7c2f013a1795f6788c8bd2933ff24a50d17929ab594f4d84251"
+    },
+    {
+      "file": "adapter/SkinTokensPredictor.cpp",
+      "sha256": "d7f02b32bdebc70af19796b448d28670bd32b30e98233dba70399a7e5f741775"
+    }
+  ]
+}

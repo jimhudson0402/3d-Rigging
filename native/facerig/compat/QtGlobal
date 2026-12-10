@@ -1,0 +1,2 @@
+#pragma once
+// FaceRigger.cpp includes QtGlobal but uses no declarations from it.

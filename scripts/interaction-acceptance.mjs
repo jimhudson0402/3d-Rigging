@@ -166,7 +166,8 @@ try {
   for(let i=0;i<150&&stable<3;i++){await page.waitForTimeout(100);const next=(await state()).camera;if(distance(previousCamera.position,next.position)+distance(previousCamera.target,next.target)<1e-5)stable++;else stable=0;previousCamera=next;}
   assert.equal(stable,3,'camera stable before independent marker-drag check');
   await page.locator('#mask-add').click();await page.locator('#mask-default').click();
-  const seeded=await state();assert.equal(seeded.tool,'landmark','seeding landmarks enters marker editing with painting off');assert.ok(Object.keys(seeded.landmarks).length>=11);
+  await page.waitForFunction(()=>window.rigEditor.interaction.tool==='landmark'&&Object.keys(window.rigEditor.interaction.landmarks).length===13);
+  const seeded=await state();assert.equal(seeded.tool,'landmark','seeding landmarks enters marker editing with painting off');assert.equal(Object.keys(seeded.landmarks).length,13);
   report.checks.defaultsExitPaint=true;
   const nose=seeded.projectedLandmarks.nose;assert.ok(nose&&Number.isFinite(nose.x)&&Number.isFinite(nose.y),'visible nose marker has page coordinates');
   await page.mouse.click(nose.x,nose.y);const picked=await state();assert.equal(picked.selectedLandmark,'nose','visible marker selectable directly');sameMask(seeded,picked,'marker selection must not paint');
@@ -192,10 +193,26 @@ try {
   assert.ok(Math.hypot(projected.x-(nose.x+22),projected.y-(nose.y+16))<2,'dragged marker follows pointer on screen');
   report.checks.markerPickDrag={old:seeded.landmarks.nose,new:moved.landmarks.nose,onMeshSurface:markerOnSurface};await snap('marker-dragged');
 
+  // This regression verifies an actual native job's start/cancel lifecycle.
+  // Its deliberately partial painted ROI is not a valid quality acceptance
+  // fixture. Full successful 51-shape solves are mandatory in the separate
+  // native-face-acceptance and native full-workflow suites.
+  const morphCounts=await page.evaluate(()=>window.rigEditor.meshes.map(m=>m.geometry.morphAttributes.position?.length??0));
+  await page.evaluate(()=>{if(!window.desktop?.onFaceProgress)throw new Error('Native Electron bridge required for interaction acceptance');window.__interactionNativeProgress=[];window.__interactionNativeUnsubscribe=window.desktop.onFaceProgress(p=>window.__interactionNativeProgress.push(p));});
   await page.locator('#mask-add').click();await page.locator('#face').click();
-  await page.waitForFunction(()=>document.querySelector('#status')?.textContent?.startsWith('Готово '),null,{timeout:60000});
-  const complete=await state();assert.equal(complete.tool,'landmark','face rig returns to marker editing with painting off');sameMask(moved,complete,'face calculation preserves mask');
-  report.checks.rigExitsPaint=true;
+  await page.waitForFunction(()=>window.__interactionNativeProgress.length>0,null,{timeout:60000});
+  const started=await state();assert.equal(started.tool,'landmark','starting face rig exits painting');sameMask(moved,started,'native job start preserves mask');
+  const actualProgress=await page.evaluate(()=>window.__interactionNativeProgress.slice());
+  assert.ok(actualProgress.some(p=>Number.isFinite(p.done)&&p.total>0),'original helper emitted actual progress');
+  await page.locator('#cancel').click();
+  await page.locator('.toast').filter({hasText:'Расчёт отменён'}).waitFor({state:'visible'});
+  await page.waitForFunction(()=>document.querySelector('#progress').hidden);
+  const complete=await state();assert.equal(complete.tool,'landmark','cancelled rig leaves marker editing with painting off');sameMask(moved,complete,'cancelling native calculation preserves mask');
+  assert.deepEqual(await page.evaluate(()=>window.rigEditor.meshes.map(m=>m.geometry.morphAttributes.position?.length??0)),morphCounts,'cancelled calculation must not apply partial morphs');
+  await drag(center,{x:center.x+70,y:center.y+20},'middle');const navigated=await state();
+  assert.ok(distance(complete.camera.position,navigated.camera.position)>.02,'navigation resumes after cancellation');sameMask(complete,navigated,'post-cancel navigation must not paint');
+  await page.evaluate(()=>window.__interactionNativeUnsubscribe());
+  report.checks.rigExitsPaint={nativeProgress:actualProgress,cancelled:true,noPartialMorphs:true,navigationResumed:true};
   assert.equal(report.errors.length,0,'renderer exceptions');
   report.passed=true;
 } catch(error){report.failure=error.stack;try{if(page){const file='interaction-failure.png';await page.screenshot({path:path.join(validation,file)});report.screenshots.push(file);report.lastState=await page.evaluate(()=>{const s=window.rigEditor?.interaction;return s?{...s,mask:{length:s.mask.length,selected:s.mask.filter(x=>x>0).length}}:null;});}}catch{}}

@@ -1,0 +1,5 @@
+#pragma once
+// The pure-data binder only assigns diagnostic string literals.
+#include <string>
+using QString = std::string;
+#define QStringLiteral(value) std::string(value)

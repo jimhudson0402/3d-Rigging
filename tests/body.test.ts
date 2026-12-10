@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Bone, Vector3 } from 'three';
+import { Bone, BufferAttribute, BufferGeometry, Skeleton, SkinnedMesh, Vector3 } from 'three';
 import { createHumanoid, computeWeights, solveCCD } from '../app/rig/body.ts';
 
 const vertices = new Float32Array([
@@ -67,4 +67,37 @@ test('Stretch is explicit and can be reset from captured rest positions', () => 
   assert.ok(result.distance < .02, String(result.distance));
   bones.forEach((b, i) => { b.position.copy(rest[i]); b.quaternion.identity(); }); root.updateMatrixWorld(true);
   assert.ok(hand.getWorldPosition(new Vector3()).distanceTo(new Vector3(2, 0, 0)) < 1e-6);
+});
+
+
+test('UV seam duplicates remain coincident when differently adjacent triangles bend', () => {
+  // Vertex 0 and 3 share a position, but each side of the UV seam has its own
+  // triangle and neighbours. Laplacian smoothing alone favours different bones.
+  const positions = new Float32Array([0,0,0, -1,0,0, -1,.1,0, 0,0,0, 1,0,0, 1,.1,0]);
+  const triangles = [0,1,2, 3,4,5];
+  const skin = computeWeights(positions, triangles, {
+    names: ['Left', 'Right'], parents: [-1, -1], positions: [[-1,0,0], [1,0,0]],
+  });
+  const geometry = new BufferGeometry();geometry.setAttribute('position',new BufferAttribute(positions,3));geometry.setIndex(triangles);
+  geometry.setAttribute('skinIndex',new BufferAttribute(skin.indices,4));geometry.setAttribute('skinWeight',new BufferAttribute(skin.weights,4));
+  const mesh = new SkinnedMesh(geometry), left = new Bone(), right = new Bone();
+  left.position.x = -1;right.position.x = 1;mesh.add(left,right);mesh.updateMatrixWorld(true);mesh.bind(new Skeleton([left,right]));
+  left.rotation.z = Math.PI / 2;mesh.updateMatrixWorld(true);mesh.skeleton.update();
+  const a = mesh.getVertexPosition(0,new Vector3()), b = mesh.getVertexPosition(3,new Vector3());
+  assert.ok(a.distanceTo(b) < 1e-7, `UV seam opened by ${a.distanceTo(b)}`);
+  assert.ok(a.distanceTo(new Vector3()) > .1, 'The regression must exercise an actually deformed seam');
+  assert.ok(a.distanceTo(new Vector3(-.5,.5,0)) < 1e-6);
+});
+
+
+test('Repeated IK pointer updates cap stretch against edited rest and retract it', () => {
+  const root = new Bone(), elbow = new Bone(), hand = new Bone();
+  root.add(elbow);elbow.add(hand);elbow.position.x = 1.2;hand.position.x = .8;
+  const bones = [root,elbow,hand], restLengths = bones.map(b => b.position.length());root.updateMatrixWorld(true);
+  for(let update=0;update<20;update++)solveCCD(bones,2,new Vector3(4,.2,0),{stretch:true,maxStretch:1.5,restLengths});
+  assert.ok(Math.abs(elbow.position.length()/restLengths[1]-1.5)<1e-6);
+  assert.ok(Math.abs(hand.position.length()/restLengths[2]-1.5)<1e-6);
+  solveCCD(bones,2,new Vector3(2.1,.2,0),{stretch:true,maxStretch:1.5,restLengths});
+  assert.ok(elbow.position.length()/restLengths[1]<1.1,'Dragging the stretched hand inward should reduce extension');
+  assert.ok(hand.position.length()>=restLengths[2],'The stretch operation should not shorten below rest');
 });

@@ -84,6 +84,38 @@ function distanceSq(p: Float32Array, offset: number, head: number[], tail: numbe
   return (qx - t * dx) ** 2 + (qy - t * dy) ** 2 + (qz - t * dz) ** 2;
 }
 
+/** QtMeshEditor SkinWeightsPost::unifyCoLocated: quantized seam clusters,
+ * averaged top-eight rows before the final four-influence prune. The native
+ * epsilon is 1e-5 of the mesh diagonal (minimum 1e-9); llround rounds ties
+ * away from zero, unlike JavaScript Math.round for negative coordinates.
+ * This bind replaces weights, so there are no locked painted rows here.
+ */
+function unifyCoLocated(rows: Map<number, number>[], positions: Float32Array, extent: number[]) {
+  const epsilon = Math.max(1e-9, 1e-5 * Math.hypot(...extent));
+  const clusters = new Map<string, number[]>();
+  const collapse = (row: Map<number, number>) => {
+    const kept = [...row].sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 8);
+    const sum = kept.reduce((s, entry) => s + entry[1], 0);
+    return new Map(kept.map(([bone, weight]) => [bone, sum > 0 ? weight / sum : 0]));
+  };
+  const round = (value: number) => Math.sign(value) * Math.floor(Math.abs(value) + .5);
+  for (let v = 0; v < rows.length; v++) {
+    // Native laplacianSmooth collapses its temporary sparse rows to eight.
+    rows[v] = collapse(rows[v]);
+    const key = [0, 1, 2].map(a => round(positions[v * 3 + a] / epsilon)).join(',');
+    const members = clusters.get(key);
+    if (members) members.push(v); else clusters.set(key, [v]);
+  }
+  for (const members of clusters.values()) {
+    if (members.length < 2) continue;
+    const average = new Map<number, number>();
+    for (const v of members) for (const [bone, weight] of rows[v])
+      average.set(bone, (average.get(bone) ?? 0) + weight / members.length);
+    const unified = collapse(average);
+    for (const v of members) rows[v] = unified;
+  }
+}
+
 /** Offline inverse-distance bind + three adjacency smoothing passes.
  * This fallback can bleed between nearby disconnected limbs. It is not a
  * geodesic voxel implementation. Call in a worker for a responsive UI.
@@ -142,6 +174,7 @@ export function computeWeights(positions: Float32Array, triangles: ArrayLike<num
     }
     rows = next;
   }
+  unifyCoLocated(rows, positions, extent);
   const out: SkinData = { indices: new Uint16Array(n * 4), weights: new Float32Array(n * 4) };
   for (let v = 0; v < n; v++) {
     const row = [...rows[v]].sort((a, b) => b[1] - a[1]).slice(0, 4), sum = row.reduce((s, x) => s + x[1], 0);
@@ -151,10 +184,12 @@ export function computeWeights(positions: Float32Array, triangles: ArrayLike<num
   return out;
 }
 
-export interface IKOptions { chainLength?: number; iterations?: number; tolerance?: number; stretch?: boolean; maxStretch?: number }
+export interface IKOptions { chainLength?: number; iterations?: number; tolerance?: number; stretch?: boolean; maxStretch?: number; restLengths?: readonly number[] }
 /** CCD changes only the live pose. Rest transforms/inverse bind stay untouched.
  * targetWorld is in world coordinates. Stretch, when explicitly enabled,
  * elongates local bone translations; the caller records translation keys.
+ * Pass restLengths aligned to bones to cap every drag event against the same
+ * edited rest pose, rather than multiplying the previous event's stretch.
  */
 export function solveCCD(bones: Bone[], endIndex: number, targetWorld: Vector3, options: IKOptions = {}) {
   const end = bones[endIndex];
@@ -168,11 +203,19 @@ export function solveCCD(bones: Bone[], endIndex: number, targetWorld: Vector3, 
   const rootPosition = root.getWorldPosition(new Vector3());
   if (options.stretch) {
     const segments = [end, ...chain.slice(0, -1)];
-    const length = segments.reduce((sum, b) => sum + b.getWorldPosition(new Vector3()).distanceTo(b.parent!.getWorldPosition(new Vector3())), 0);
+    const references = segments.map(b => options.restLengths?.[bones.indexOf(b)] ?? b.position.length());
+    if (!references.every(length => Number.isFinite(length) && length >= 0))
+      throw new Error('Исходные длины конечности некорректны.');
+    // Convert each rest-local length into this pose's world scale, retaining
+    // imported parent transforms. Stretch itself changes translation only.
+    const length = segments.reduce((sum, b, i) => {
+      const local = b.position.length();
+      return sum + (local > 1e-10 ? b.getWorldPosition(new Vector3()).distanceTo(b.parent!.getWorldPosition(new Vector3())) * references[i] / local : 0);
+    }, 0);
     const reach = targetWorld.distanceTo(rootPosition);
-    if (length > 1e-10 && reach > length) {
-      const ratio = Math.min(Math.max(1, options.maxStretch ?? 1.5), reach / length);
-      for (const bone of segments) bone.position.multiplyScalar(ratio);
+    if (length > 1e-10) {
+      const ratio = Math.max(1, Math.min(Math.max(1, options.maxStretch ?? 1.5), reach / length));
+      segments.forEach((bone, i) => {const current = bone.position.length();if (current > 1e-10) bone.position.multiplyScalar(references[i] * ratio / current);});
       root.updateWorldMatrix(true, true);
     }
   }

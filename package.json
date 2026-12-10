@@ -1,6 +1,6 @@
 {
   "name": "astra-rig-editor",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Локальный редактор ригов и анимации",
   "private": true,
   "type": "module",
@@ -11,13 +11,16 @@
     "setup:runtime": "node scripts/install-runtime.cjs",
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
+    "build:native": "node scripts/build-native.mjs",
     "test": "node --import tsx --test tests/*.test.ts",
     "start": "electron .",
-    "package:win": "npm run build && node scripts/package.mjs win32",
+    "package:win": "npm run build && node scripts/build-native.mjs win32 && node scripts/package.mjs win32",
     "verify:win": "node scripts/verify-package.mjs",
-    "package:linux": "npm run build && node scripts/package.mjs linux"
+    "package:linux": "npm run build && node scripts/build-native.mjs linux && node scripts/package.mjs linux"
   },
-  "dependencies": {},
+  "dependencies": {
+    "onnxruntime-node": "1.31.1"
+  },
   "devDependencies": {
     "@electron/packager": "20.3.1",
     "@types/three": "0.187.0",

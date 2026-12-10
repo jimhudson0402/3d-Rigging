@@ -1,0 +1,71 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Matrix4, PerspectiveCamera, Quaternion, Vector3 } from 'three';
+import { FACE_MARKER_CATALOG, canonicalTemplateVertex, alignPoints, constellationResidual, buildAutomaticAnchors } from '../app/rig/face-landmarks.ts';
+import { prepareLandmarkInput, decodeLandmarkOutputs, landmarkCropCandidates, projectLandmarks, chooseDetectionViews, faceImageDetail, type FaceImage } from '../app/rig/face-detection.ts';
+
+test('Exactly thirteen original MediaPipe/catalog/ICT anchors with anatomical sides', () => {
+  assert.deepEqual(FACE_MARKER_CATALOG.map(m => m.mediapipeIndex), [1,152,33,263,133,362,61,291,13,14,105,334,10]);
+  assert.deepEqual(FACE_MARKER_CATALOG.map(m => m.templateVertex), [4841,961,2798,557,3585,1370,6156,5651,5829,5945,2590,349,2138]);
+  assert.equal(FACE_MARKER_CATALOG.find(m => m.mediapipeIndex === 33)?.id, 'eyeOuterRight');
+  assert.equal(canonicalTemplateVertex(468), -1);
+});
+
+test('Original Horn/Jacobi similarity keeps a yawed constellation valid', () => {
+  const source: [number,number,number][] = [[0,0,.4],[1,0,0],[-1,0,0],[0,2,.1],[.3,.8,.2]];
+  const q = new Quaternion().setFromAxisAngle(new Vector3(0,1,0), 2.4);
+  const target = source.map(p => new Vector3(...p).applyQuaternion(q).multiplyScalar(3).add(new Vector3(4,-2,8)).toArray() as [number,number,number]);
+  const fit = alignPoints(source, target);
+  assert.equal(fit.ok, true); assert.ok(fit.residual < 1e-10); assert.ok(Math.abs(fit.scale - 3) < 1e-10);
+  assert.ok(Math.abs(q.dot(fit.quaternion)) > .999999);
+  assert.equal(constellationResidual(source.slice(0,3),target.slice(0,3)), 1e9);
+});
+
+test('RGB normalization keeps NHWC channel order and 256 pixel coordinates', () => {
+  const image: FaceImage = { width: 256, height: 256, channels: 3, data: new Uint8Array(256*256*3) };
+  for(let i=0;i<image.data.length;i+=3){image.data[i]=255;image.data[i+1]=128;image.data[i+2]=0;}
+  const input = prepareLandmarkInput(image,{ox:0,oy:0,side:256});
+  assert.equal(input.length,256*256*3);assert.equal(input[0],1);assert.ok(Math.abs(input[1]-128/255)<1e-7);assert.equal(input[2],0);
+  const raw = new Float32Array(478*3);raw[0]=128;raw[1]=64;raw[2]=-16;
+  const result=decodeLandmarkOutputs([{data:raw},{data:[20]}],{ox:10,oy:30,side:512});
+  assert.equal(result.points.length,478);assert.deepEqual(result.points[0],[266,158,-32]);assert.equal(result.presenceLogit,20);assert.ok(result.confidence>.999);
+  assert.throws(()=>decodeLandmarkOutputs([{data:[1,2,3]}],{ox:0,oy:0,side:256}),/некорректные/);
+});
+
+function patternedImage(): FaceImage {
+ const data=new Uint8Array(64*64*3);
+ for(let y=8;y<56;y++)for(let x=16;x<48;x++)for(let c=0;c<3;c++)data[(y*64+x)*3+c]=50+((x+y)%8)*20;
+ return {width:64,height:64,channels:3,data};
+}
+
+test('Crop candidates include centered fallback and flat images are rejected',()=>{
+ const image=patternedImage(),crops=landmarkCropCandidates(image);
+ assert.ok(crops.length>1);assert.deepEqual(crops.at(-1),{ox:0,oy:0,side:64});
+ assert.equal(faceImageDetail(image).usable,true);
+ assert.equal(faceImageDetail({...image,data:new Uint8Array(64*64*3).fill(200)}).usable,false);
+});
+
+test('All four shaded views are ranked by raw logit even when sigmoid saturates',async()=>{
+ const camera=new PerspectiveCamera(45,1,.01,100);camera.position.z=3;camera.lookAt(0,0,0);camera.updateMatrixWorld(true);
+ const calls:string[]=[];let current=0;
+ const result=await chooseDetectionViews(async(view,mode)=>{calls.push(`${mode}:${view.name}`);current={front:8,back:22,left:4,right:6}[view.name];return {image:patternedImage(),camera:camera.clone()};},async()=>[{data:new Float32Array(478*3).fill(128)},{data:[current]}]);
+ assert.deepEqual(calls,['shaded:front','shaded:back','shaded:left','shaded:right']);assert.equal(result.detection.presenceLogit,22);assert.equal(result.shadedLogit,22);
+});
+
+test('478 projections retain MediaPipe indexing and validity, with local-space hits',()=>{
+ const camera=new PerspectiveCamera(45,1,.1,100);camera.position.set(0,0,3);camera.lookAt(0,0,0);camera.updateMatrixWorld(true);
+ const detection={points:Array.from({length:478},()=>[256,256,0] as [number,number,number]),confidence:1,presenceLogit:15,ok:true};detection.points[17]=[50000,50000,0];
+ const mesh=[-1,-1,0,1,-1,0,1,1,0,-1,1,0],idx=[0,1,2,0,2,3];
+ const result=projectLandmarks(detection,{image:{width:512,height:512,data:new Uint8Array(512*512*4)},camera},mesh,idx,new Matrix4());
+ assert.equal(result.points.length,478);assert.equal(result.valid[17],0);assert.equal(Array.from(result.valid).reduce((a,b)=>a+b),477);assert.equal(result.ok,true);assert.ok(new Vector3(...result.points[0]).length()<1e-6);
+});
+
+test('Automatic anchors use actual detected pairs and reject inconsistent layouts',()=>{
+ const template=new Float32Array([0,0,0,1,0,0,0,1,0,0,0,1]);
+ const points:[[number,number,number],[number,number,number],[number,number,number],[number,number,number]]=[[0,0,0],[1,0,0],[0,1,0],[0,0,1]];
+ const t={points,valid:new Uint8Array([1,1,1,1]),ok:true,confidence:1};
+ const u={...t,points:points.map(p=>p.map(x=>2*x+3) as [number,number,number])};
+ const result=buildAutomaticAnchors(template,t,u);assert.equal(result.anchors.length,4);assert.equal(result.rejected,false);
+ const bad={...u,points:[[3,3,3],[100,3,3],[3,4,3],[3,3,3.01]] as [number,number,number][]};
+ assert.equal(buildAutomaticAnchors(template,t,bad).rejected,true);
+});

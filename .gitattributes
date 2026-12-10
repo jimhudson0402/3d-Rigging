@@ -1,0 +1,11 @@
+# Upstream sources and models are verified byte-for-byte, also on Windows.
+native/** -text
+models/** -text
+third_party/** -text
+*.sh text eol=lf
+
+# Preserve publisher/extracted source bytes, including original whitespace.
+native/*/vendor/** -whitespace
+native/bodyrig/adapter/InverseDistance.cpp -whitespace
+native/skintokens/adapter/SkinTokensPredictor.cpp -whitespace
+third_party/** -whitespace

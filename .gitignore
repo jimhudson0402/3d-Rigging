@@ -3,3 +3,8 @@ dist/
 release/
 .cache/
 *.log
+native/facerig/build/
+native/bodyrig/build/
+native/skintokens/build/
+models/source/
+models/skintokens/files/

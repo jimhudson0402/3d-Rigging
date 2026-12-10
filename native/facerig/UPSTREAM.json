@@ -1,0 +1,29 @@
+{
+  "repository": "https://github.com/fernandotonon/QtMeshEditor",
+  "tag": "3.77.0",
+  "commit": "c27032eb4378b50ea73c05b290a6b3ef34dab2ac",
+  "files": {
+    "src/FaceRig/FaceRigger.h": "717c1493188081225329a6f7372fb20c7907211d8be03f5b9af16b6f52018114",
+    "src/FaceRig/FaceRigger.cpp": "279293bc31feb087eb3da02062d5633b3f140f51c8aea717f8ce95182e4d97ae",
+    "src/FaceRig/FaceRigAlign.h": "9faf97c8a84bc9bbfcd71d66bc4e971d3dc4b023d3989081ed30487e0cdabeff",
+    "src/FaceRig/FaceRigAlign.cpp": "7f7dc5fa1d431129bb4edf2306f82435b0680b63fa4170bf02683c164534d9ea",
+    "src/FaceRig/NonRigidICP.h": "383b3144ff4a4cf842aa40e9c9bdb4408662301b7a58e166a1509aa9ae6d5f54",
+    "src/FaceRig/NonRigidICP.cpp": "c31ecd34160d14532f1e6adcadd7ef35490112d6526dff4b8acc86147c770fdc",
+    "src/FaceRig/DeformationTransfer.h": "b6c0ab85a65134e900fb0c49838c2af0d0fe43361eab5e8a899ec186896f31ac",
+    "src/FaceRig/DeformationTransfer.cpp": "5606efc2918846760f2f0eb34ebffe02a96ad03222afb93f89fc17b244f6c6c3",
+    "src/FaceRig/SparseSolve.h": "1c347c25b928e6dcd4760821e3cf82a150efead24cc455d9a6085f9ef2fcb0b1",
+    "src/FaceRig/SparseSolve.cpp": "bf4b98bb650a263eecda7001befed224e10aa970719464e97093a2d20c18f666",
+    "src/FaceRig/ArkitTemplate.h": "9825292363694e6495944a1d7ece175176ce255fdbc223081da9791fa526237a",
+    "src/FaceRig/ArkitTemplate.cpp": "e317bc358b79c4647c072fa69680d4a537d556803d5f68c977015f993b9b93a9",
+    "src/Mocap/FaceCapPose.h": "719e374e7bf55ae6f8227ffee329d5161fa1c839f7d578d73d4b94da2e7233f1",
+    "src/Mocap/FaceCapPose.cpp": "2772cd62a446021be6a0a3c7c3d5ed8d38f09562eafdae25aac68de5598fc4b0",
+    "src/Mocap/FaceCapCanonicalData.h": "7f57007727427e65e7586ab907b65149c6b1482fe5dae41df82b7939790a6f93",
+    "License": "2925b1aa5b4e151e5b7cb2e790bad6990dec63a611e69d1ceee8c4c8611fc699",
+    "src/FaceRig/FaceRigLandmarks.cpp": "57bc9a5452099fe0cbf451547d47431ca51b9736f4521fc5695da517cd69047f",
+    "src/FaceRig/FaceRigLandmarks.h": "47d1909a409e5b0dd3489be492b56e8a5f6126d24a235f87a61abb406f6e48fa",
+    "src/FaceRig/FaceRigger_test.cpp": "ebdbeeb9adcd10d08dd75a9bcd2c92333ae81eb88422e4206eccd0e66efc3dff",
+    "src/FaceRig/NonRigidICP_test.cpp": "27294f94b0176755e52ce93c8c34b37ad9529c34e196bfb9b9485ccd585c1d51",
+    "src/FaceRig/DeformationTransfer_test.cpp": "dbe90bf59b085340ca8b99be35c6385eaeee20d5bae547d18c5f0fbb56926e8f",
+    "src/FaceRig/FaceRigAlign_test.cpp": "1cebacbf20c980e04002464bd5bf8904411d42f8f20f754d38270257bef66f4a"
+  }
+}

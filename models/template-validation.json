@@ -1,0 +1,401 @@
+{
+  "file": "arkit_template.bin",
+  "bytes": 17300948,
+  "sha256": "f84b22e895dd1edafaf4b93165597b7e51c644fb8a27bbc121df9b84b8e74f4d",
+  "magic": "QMFRT1",
+  "vertices": 26719,
+  "triangles": 52220,
+  "shape_count": 51,
+  "length_exact": true,
+  "finite_positions": true,
+  "faces_in_range": true,
+  "canonical_anchors": [
+    {
+      "mediapipe_index": 1,
+      "template_vertex": 4841,
+      "position": [
+        0.0,
+        0.09096000343561172,
+        13.088199615478516
+      ]
+    },
+    {
+      "mediapipe_index": 152,
+      "template_vertex": 961,
+      "position": [
+        0.0,
+        -8.363140106201172,
+        7.2241997718811035
+      ]
+    },
+    {
+      "mediapipe_index": 13,
+      "template_vertex": 5829,
+      "position": [
+        -0.1881590038537979,
+        -2.622420072555542,
+        11.846799850463867
+      ]
+    },
+    {
+      "mediapipe_index": 14,
+      "template_vertex": 5945,
+      "position": [
+        0.0,
+        -4.129149913787842,
+        11.641400337219238
+      ]
+    },
+    {
+      "mediapipe_index": 10,
+      "template_vertex": 2138,
+      "position": [
+        0.0,
+        6.7459797859191895,
+        10.597100257873535
+      ]
+    },
+    {
+      "mediapipe_index": 33,
+      "template_vertex": 2798,
+      "position": [
+        4.853960037231445,
+        3.6466801166534424,
+        8.619970321655273
+      ]
+    },
+    {
+      "mediapipe_index": 133,
+      "template_vertex": 3585,
+      "position": [
+        1.997730016708374,
+        3.53587007522583,
+        9.306249618530273
+      ]
+    },
+    {
+      "mediapipe_index": 61,
+      "template_vertex": 6156,
+      "position": [
+        2.4268600940704346,
+        -3.4743499755859375,
+        10.233099937438965
+      ]
+    },
+    {
+      "mediapipe_index": 105,
+      "template_vertex": 2590,
+      "position": [
+        4.580039978027344,
+        5.6462202072143555,
+        9.493410110473633
+      ]
+    },
+    {
+      "mediapipe_index": 263,
+      "template_vertex": 557,
+      "position": [
+        -4.853960037231445,
+        3.6466801166534424,
+        8.619970321655273
+      ]
+    },
+    {
+      "mediapipe_index": 362,
+      "template_vertex": 1370,
+      "position": [
+        -1.997730016708374,
+        3.53587007522583,
+        9.306249618530273
+      ]
+    },
+    {
+      "mediapipe_index": 291,
+      "template_vertex": 5651,
+      "position": [
+        -2.4268600940704346,
+        -3.4743499755859375,
+        10.233099937438965
+      ]
+    },
+    {
+      "mediapipe_index": 334,
+      "template_vertex": 349,
+      "position": [
+        -4.580039978027344,
+        5.6462202072143555,
+        9.493410110473633
+      ]
+    }
+  ],
+  "shapes": [
+    {
+      "name": "browDownLeft",
+      "finite": true,
+      "nonzero": 21801
+    },
+    {
+      "name": "browDownRight",
+      "finite": true,
+      "nonzero": 22200
+    },
+    {
+      "name": "browInnerUp",
+      "finite": true,
+      "nonzero": 43216
+    },
+    {
+      "name": "browOuterUpLeft",
+      "finite": true,
+      "nonzero": 28188
+    },
+    {
+      "name": "browOuterUpRight",
+      "finite": true,
+      "nonzero": 28352
+    },
+    {
+      "name": "cheekPuff",
+      "finite": true,
+      "nonzero": 41844
+    },
+    {
+      "name": "cheekSquintLeft",
+      "finite": true,
+      "nonzero": 30892
+    },
+    {
+      "name": "cheekSquintRight",
+      "finite": true,
+      "nonzero": 30933
+    },
+    {
+      "name": "eyeBlinkLeft",
+      "finite": true,
+      "nonzero": 28847
+    },
+    {
+      "name": "eyeBlinkRight",
+      "finite": true,
+      "nonzero": 28857
+    },
+    {
+      "name": "eyeLookDownLeft",
+      "finite": true,
+      "nonzero": 16461
+    },
+    {
+      "name": "eyeLookDownRight",
+      "finite": true,
+      "nonzero": 16670
+    },
+    {
+      "name": "eyeLookInLeft",
+      "finite": true,
+      "nonzero": 14749
+    },
+    {
+      "name": "eyeLookInRight",
+      "finite": true,
+      "nonzero": 14992
+    },
+    {
+      "name": "eyeLookOutLeft",
+      "finite": true,
+      "nonzero": 14787
+    },
+    {
+      "name": "eyeLookOutRight",
+      "finite": true,
+      "nonzero": 15016
+    },
+    {
+      "name": "eyeLookUpLeft",
+      "finite": true,
+      "nonzero": 14969
+    },
+    {
+      "name": "eyeLookUpRight",
+      "finite": true,
+      "nonzero": 15219
+    },
+    {
+      "name": "eyeSquintLeft",
+      "finite": true,
+      "nonzero": 21738
+    },
+    {
+      "name": "eyeSquintRight",
+      "finite": true,
+      "nonzero": 21985
+    },
+    {
+      "name": "eyeWideLeft",
+      "finite": true,
+      "nonzero": 13906
+    },
+    {
+      "name": "eyeWideRight",
+      "finite": true,
+      "nonzero": 14245
+    },
+    {
+      "name": "jawForward",
+      "finite": true,
+      "nonzero": 45697
+    },
+    {
+      "name": "jawLeft",
+      "finite": true,
+      "nonzero": 51997
+    },
+    {
+      "name": "jawOpen",
+      "finite": true,
+      "nonzero": 55485
+    },
+    {
+      "name": "jawRight",
+      "finite": true,
+      "nonzero": 52050
+    },
+    {
+      "name": "mouthClose",
+      "finite": true,
+      "nonzero": 19719
+    },
+    {
+      "name": "mouthDimpleLeft",
+      "finite": true,
+      "nonzero": 23485
+    },
+    {
+      "name": "mouthDimpleRight",
+      "finite": true,
+      "nonzero": 23363
+    },
+    {
+      "name": "mouthFrownLeft",
+      "finite": true,
+      "nonzero": 26235
+    },
+    {
+      "name": "mouthFrownRight",
+      "finite": true,
+      "nonzero": 26545
+    },
+    {
+      "name": "mouthFunnel",
+      "finite": true,
+      "nonzero": 45022
+    },
+    {
+      "name": "mouthLeft",
+      "finite": true,
+      "nonzero": 43571
+    },
+    {
+      "name": "mouthLowerDownLeft",
+      "finite": true,
+      "nonzero": 23199
+    },
+    {
+      "name": "mouthLowerDownRight",
+      "finite": true,
+      "nonzero": 23571
+    },
+    {
+      "name": "mouthPressLeft",
+      "finite": true,
+      "nonzero": 26433
+    },
+    {
+      "name": "mouthPressRight",
+      "finite": true,
+      "nonzero": 26775
+    },
+    {
+      "name": "mouthPucker",
+      "finite": true,
+      "nonzero": 46047
+    },
+    {
+      "name": "mouthRight",
+      "finite": true,
+      "nonzero": 42646
+    },
+    {
+      "name": "mouthRollLower",
+      "finite": true,
+      "nonzero": 34447
+    },
+    {
+      "name": "mouthRollUpper",
+      "finite": true,
+      "nonzero": 37788
+    },
+    {
+      "name": "mouthShrugLower",
+      "finite": true,
+      "nonzero": 35324
+    },
+    {
+      "name": "mouthShrugUpper",
+      "finite": true,
+      "nonzero": 26661
+    },
+    {
+      "name": "mouthSmileLeft",
+      "finite": true,
+      "nonzero": 30468
+    },
+    {
+      "name": "mouthSmileRight",
+      "finite": true,
+      "nonzero": 30605
+    },
+    {
+      "name": "mouthStretchLeft",
+      "finite": true,
+      "nonzero": 37855
+    },
+    {
+      "name": "mouthStretchRight",
+      "finite": true,
+      "nonzero": 36048
+    },
+    {
+      "name": "mouthUpperUpLeft",
+      "finite": true,
+      "nonzero": 36987
+    },
+    {
+      "name": "mouthUpperUpRight",
+      "finite": true,
+      "nonzero": 36964
+    },
+    {
+      "name": "noseSneerLeft",
+      "finite": true,
+      "nonzero": 30752
+    },
+    {
+      "name": "noseSneerRight",
+      "finite": true,
+      "nonzero": 30819
+    }
+  ],
+  "duplicate_morph_buffers": [],
+  "bounds": {
+    "min": [
+      -12.416199684143066,
+      -19.308399200439453,
+      -9.232159614562988
+    ],
+    "max": [
+      12.416199684143066,
+      14.50469970703125,
+      13.088199615478516
+    ]
+  }
+}
