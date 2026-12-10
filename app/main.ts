@@ -8,9 +8,12 @@ import {ARKIT_LABELS} from './rig/face';
 import {FACE_MARKER_LABELS as LANDMARK_LABELS,FACE_MARKER_CATALOG,anchorsFromMarkers,markersFromPositions,type Point3,type FaceAnchor} from './rig/face-landmarks';
 import {seedProportionalMarkers} from './rig/face-detection';
 import {buildSurfaceRegionMap,surfaceVerticesAtFace,type SurfaceRegionMap} from './rig/mask-regions';
+import {shadeOralCavity,restoreCavityLighting} from './rig/oral-shading';
+import {correctExpression,jawDragWeight} from './rig/anatomical-expressions';
+import {recognizeFace,type AnatomicalFace} from './rig/anatomical-face';
 import {inferMeshHeadRegion} from './rig/head-region';
 import {detectFaceOnSurface,compactFaceRegion,type FaceTemplate} from './face-detection-view';
-import {createFaceControlRig,solveFaceControls,type FaceControlRig} from './rig/face-controls';
+import {createFaceControlRig,evaluateFaceControls,solveFaceControls,type FaceControlRig} from './rig/face-controls';
 import {captureHeadLocalRotation} from './rig/capture-pose';
 import {facePointerProjection} from './rig/face-projection';
 import {ExclusiveOperationGate,type OperationLease} from './rig/operation-lease';
@@ -35,7 +38,7 @@ app.innerHTML=`
 <details><summary>Коррекция весов</summary><div class="hint">Выберите кость. Кисть действует по видимой поверхности. Остальные веса нормализуются.</div><div class="row"><button id="weight-mode">Рисовать веса</button><button id="weight-view">Влияние</button></div><label>Вес выбранной кости</label><input id="weight-value" type="range" min="0" max="1" step="0.01" value="0.7"><label>Радиус кисти</label><input id="brush" type="range" min="0.005" max="0.15" step="0.005" value="0.035"></details>
 <details><summary>Исправление старого экспорта</summary><p class="hint">Загрузите исходный GLB с той же геометрией. Материалы и UV будут восстановлены по координатам вершин.</p><button id="repair" class="full">Восстановить текстуры и UV</button></details>
 </aside><main id="viewport"><div id="brush-cursor" hidden></div><div class="overlay"><span class="badge" id="mode-badge">Проверка позы</span><p>ЛКМ — активный инструмент · средняя кнопка — вращение<br>ПКМ — сдвиг · колесо — масштаб · Esc — завершить инструмент</p></div><div id="empty" class="empty"><strong>От модели к движению</strong>Откройте GLB или FBX, затем выберите авториг тела или лица</div><div class="viewtools"><button id="front" class="tiny">Спереди</button><button id="side" class="tiny">Сбоку</button><button id="back" class="tiny">Сзади</button></div></main>
-<aside class="right"><h2>03 · Лицо</h2><button id="face" class="full primary">Авториг лица</button><p class="hint">1. Кистью выделите лицо без капюшона и волос.<br>2. Создайте и перетащите ориентиры.<br>3. Запустите авториг лица.</p><button id="select-tool" class="full active" title="Завершить рисование или установку точки. Также Escape.">Выбор / завершить кисть</button><div class="row"><button id="mask-add" title="Рисуйте левой кнопкой. Повторное нажатие или Escape выключает кисть.">Кисть: выделить</button><button id="mask-remove" title="Убирайте лишнее левой кнопкой. Повторное нажатие или Escape выключает кисть.">Кисть: исключить</button></div><button id="mask-clear" class="full">Очистить маску</button><div id="mask-legend" class="hint" hidden><span class="mask-swatch"></span> Жёлтое — выделено · тёмное — исключено</div><div class="row"><button id="mask-view">Показать маску</button><button id="mask-default">Ориентиры по маске</button></div><label>Радиус кисти лица</label><input id="face-brush" type="range" min="0.005" max="0.15" step="0.005" value="0.035"><label><input id="mask-folds" type="checkbox" checked title="Кисть выделяет вершины в своём объёме, включая складки и веки с обратной стороны."> Прокрашивать складки и веки</label><details><summary>Выделение отдельных поверхностей</summary><p class="hint">Для отдельных деталей, например глазных яблок. Если капюшон соединён с кожей, выделяйте лицо кистью.</p><div class="row"><button id="mask-surface-add">Добавить поверхность</button><button id="mask-surface-remove">Исключить поверхность</button></div></details><div id="mask-info" class="hint">Выделено 0 вершин</div><button id="face-detect" class="full">Найти ориентиры автоматически</button><div id="detection-info" class="hint">13 ручных ориентиров · автоматическое распознавание 478 точек</div><button id="frame-face" class="full">Приблизить лицо</button><button id="landmark-mode" class="full">Править ориентиры</button><button id="face-pose" class="full primary">Мимика точками</button><label>Перетащите точку на модели или выберите её здесь и щёлкните по поверхности</label><select id="landmark" class="full"><option value="">Не ставить ориентир</option></select><div class="row"><label><input id="show-markers" type="checkbox" checked> Показать ориентиры</label></div><div class="notice">Ориентиры задают исходную форму. «Мимика точками» меняет выражение лица и записывается в ключи.</div><div class="row"><select id="expression" class="full"></select></div><label>Сила при пересчёте <output id="strength-value">1,00 ×</output></label><input id="strength" type="range" min="0.1" max="5" step="0.05" value="1"><label>Порог ошибки подгонки, %</label><input id="face-radius" type="range" min="1" max="20" step="0.5" value="8"><p class="hint">Область деформации задаётся кистью маски. Ориентиры проверяйте до расчёта.</p><button id="recalc-face" class="full">Пересчитать выбранное выражение</button><div class="row"><button id="mask-existing" class="full">Применить маску к морфам</button></div><div id="morphs"></div><details><summary>Захват мимики с телефона</summary><p class="hint">Приём коэффициентов для будущего Android-клиента. Приложение камеры на телефоне разрабатывается отдельно.</p><label><input id="capture-lan" type="checkbox"> Разрешить телефон в локальной сети</label><div class="row"><button id="capture-start">Включить приём</button><button id="capture-stop">Отключить</button></div><label><input id="capture-live" type="checkbox"> Применять входящую мимику</label><div id="capture-info" class="hint">Приём выключен</div><div id="capture-state" class="hint"></div><button id="capture-neutral" class="full">Запомнить нейтральное лицо</button><button id="capture-record" class="full">Записать захват в клип</button></details></aside></div>
+<aside class="right"><h2>03 · Лицо</h2><button id="face" class="full primary">Авториг лица</button><p class="hint">1. Кистью выделите лицо без капюшона и волос.<br>2. Создайте и перетащите ориентиры.<br>3. Запустите авториг лица.</p><button id="select-tool" class="full active" title="Завершить рисование или установку точки. Также Escape.">Выбор / завершить кисть</button><div class="row"><button id="mask-add" title="Рисуйте левой кнопкой. Повторное нажатие или Escape выключает кисть.">Кисть: выделить</button><button id="mask-remove" title="Убирайте лишнее левой кнопкой. Повторное нажатие или Escape выключает кисть.">Кисть: исключить</button></div><button id="mask-clear" class="full">Очистить маску</button><div id="mask-legend" class="hint" hidden><span class="mask-swatch"></span> Жёлтое — выделено · тёмное — исключено</div><div class="row"><button id="mask-view">Показать маску</button><button id="mask-default">Ориентиры по маске</button></div><label>Радиус кисти лица</label><input id="face-brush" type="range" min="0.005" max="0.15" step="0.005" value="0.035"><label><input id="mask-folds" type="checkbox" checked title="Кисть выделяет вершины в своём объёме, включая складки и веки с обратной стороны."> Прокрашивать складки и веки</label><details><summary>Выделение отдельных поверхностей</summary><p class="hint">Для отдельных деталей, например глазных яблок. Если капюшон соединён с кожей, выделяйте лицо кистью.</p><div class="row"><button id="mask-surface-add">Добавить поверхность</button><button id="mask-surface-remove">Исключить поверхность</button></div></details><div id="mask-info" class="hint">Выделено 0 вершин</div><button id="face-detect" class="full">Найти ориентиры автоматически</button><div id="detection-info" class="hint">13 ручных ориентиров · автоматическое распознавание 478 точек</div><button id="frame-face" class="full">Приблизить лицо</button><button id="landmark-mode" class="full">Править ориентиры</button><button id="face-pose" class="full primary">Мимика точками</button><label>Перетащите точку на модели или выберите её здесь и щёлкните по поверхности</label><select id="landmark" class="full"><option value="">Не ставить ориентир</option></select><div class="row"><label><input id="show-markers" type="checkbox" checked> Показать ориентиры</label></div><div class="notice">Ориентиры задают исходную форму. «Мимика точками» меняет выражение лица и записывается в ключи.</div><div class="row"><select id="expression" class="full"></select></div><label>Сила при пересчёте <output id="strength-value">1,00 ×</output></label><input id="strength" type="range" min="0.1" max="5" step="0.05" value="1"><label>Порог ошибки подгонки, %</label><input id="face-radius" type="range" min="1" max="20" step="0.5" value="8"><p class="hint">Область деформации задаётся кистью маски. Ориентиры проверяйте до расчёта.</p><button id="recalc-face" class="full">Пересчитать выбранное выражение</button><div class="row"><button id="fit-openings" class="full" title="Для персонажей с отдельными глазами и зубными дугами. Пересчитывает два моргания и открытие челюсти.">Уточнить веки и челюсть</button><button id="mask-existing" class="full">Применить маску к морфам</button></div><div id="morphs"></div><details><summary>Захват мимики с телефона</summary><p class="hint">Приём коэффициентов для будущего Android-клиента. Приложение камеры на телефоне разрабатывается отдельно.</p><label><input id="capture-lan" type="checkbox"> Разрешить телефон в локальной сети</label><div class="row"><button id="capture-start">Включить приём</button><button id="capture-stop">Отключить</button></div><label><input id="capture-live" type="checkbox"> Применять входящую мимику</label><div id="capture-info" class="hint">Приём выключен</div><div id="capture-state" class="hint"></div><button id="capture-neutral" class="full">Запомнить нейтральное лицо</button><button id="capture-record" class="full">Записать захват в клип</button></details></aside></div>
 <div class="timeline"><div class="row"><button id="play">▶ Воспроизвести</button><button id="key" class="primary">Поставить ключ</button><button id="delete-key">Удалить ключ</button><label>Кадр</label><input id="frame" type="number" min="0" max="300" value="0"><label>Длина</label><input id="duration" type="number" min="1" max="36000" value="90"><label>Кадров/с</label><input id="fps" type="number" min="1" max="120" value="30"><span class="spacer"></span><span id="clip-info" class="hint">Общий клип костей и мимики</span></div><input id="scrub" type="range" min="0" max="90" value="0" step="1"><div id="keys"></div></div><footer><span id="status">Готово к открытию модели</span><span id="perf" class="fps"></span></footer><div id="progress" hidden><p id="progress-label">Вычисление…</p><progress id="progress-bar" max="100"></progress><div class="row"><button id="cancel">Отменить</button></div></div>`;
 const scene=new T.Scene();scene.background=new T.Color('#141f2a');
 const camera=new T.PerspectiveCamera(42,1,.001,10000);camera.position.set(1,1,3);
@@ -120,7 +123,7 @@ function selectMesh(m:T.Mesh){activeMesh=m;$<HTMLSelectElement>('mesh-list').val
 function setRoot(next:T.Group,editor:any={}){
  pauseCapture();clearCaptureSession();stopMixer();playing=false;setTool('select');$<HTMLSelectElement>('landmark').value='';viewColor='';$('mask-legend').hidden=true;overlayMaterials.forEach(ms=>ms.forEach(m=>m.dispose()));overlayMaterials.clear();gizmo.detach();if(root){scene.remove(root);const materials=new Set<T.Material>(),textures=new Set<T.Texture>();root.traverse(o=>{if(o instanceof T.Mesh){o.geometry.dispose();const ms=originalMaterials.get(o)||o.material;(Array.isArray(ms)?ms:[ms]).forEach(m=>materials.add(m));if(o.material!==originalMaterials.get(o))(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>materials.add(m));}});materials.forEach(m=>{Object.values(m).forEach(v=>{if(v instanceof T.Texture)textures.add(v);});m.dispose();});textures.forEach(t=>{t.dispose();if(typeof ImageBitmap!=='undefined'&&t.image instanceof ImageBitmap)t.image.close();});}originalColors.clear();root=next;scene.add(root);meshes=[];bones=[];masks.clear();landmarks.clear();originalMaterials.clear();automaticAnchors.clear();controlRigs.clear();
  const seenGeometry=new Set<T.BufferGeometry>();
- root.traverse(o=>{if(o instanceof T.Mesh){if(seenGeometry.has(o.geometry))o.geometry=o.geometry.clone();seenGeometry.add(o.geometry);meshes.push(o);originalMaterials.set(o,o.material);o.frustumCulled=false;}if(o instanceof T.Bone)bones.push(o);});
+ root.traverse(o=>{if(o instanceof T.Mesh){if(seenGeometry.has(o.geometry))o.geometry=o.geometry.clone();seenGeometry.add(o.geometry);meshes.push(o);originalMaterials.set(o,o.material);allMaterials(o).forEach(restoreCavityLighting);o.frustumCulled=false;}if(o instanceof T.Bone)bones.push(o);});
  meshes.forEach((m,i)=>{if(!m.name)m.name=`Сетка_${i+1}`;masks.set(m,new Float32Array(editor.masks?.[m.name]||m.geometry.attributes.position.count));if(editor.landmarks?.[m.name])landmarks.set(m,migrateLandmarks(editor.landmarks[m.name]));if(editor.automaticAnchors?.[m.name])automaticAnchors.set(m,editor.automaticAnchors[m.name]);});
  keys=editor.keys||[];$<HTMLInputElement>('duration').value=String(editor.duration||90);$<HTMLInputElement>('fps').value=String(editor.fps||30);$<HTMLInputElement>('scrub').max=String(num('duration'));saveRest();
  if(editor.rest)bones.forEach(b=>{const r=editor.rest[b.name];if(r)rest.set(b,{p:new T.Vector3().fromArray(r.p),q:new T.Quaternion().fromArray(r.q),s:new T.Vector3().fromArray(r.s)});});
@@ -333,6 +336,16 @@ function dragFaceControl(e:PointerEvent,key:string){
  if(Math.abs(skin.determinant())<1e-12){status('Сбросьте позу: масштаб управляющей точки вырожден.');return;}
  const projection=facePointerProjection(mesh.matrixWorld.clone().multiply(skin),camera,hit);
  const target=mesh.worldToLocal(hit.clone()).applyMatrix4(skin.invert());
+ const jaw=rig.morphNames.indexOf('jawOpen');
+ if(key==='lowerLip'&&mesh.userData.faceRig?.anatomicalJaw&&jaw>=0){
+  const start=evaluateFaceControls(rig,poseDragWeights)[key];
+  const delta=[0,1,2].map(axis=>rig.matrix[(rig.controls.indexOf(control)*3+axis)*rig.morphNames.length+jaw]);
+  const value=jawDragWeight(delta,target.toArray().map((v,i)=>v-start[i]),projection,poseDragWeights[jaw]);
+  if(value!==null){
+   playing=false;stopMixer();mesh.morphTargetInfluences![mesh.morphTargetDictionary!.jawOpen]=value;
+   renderMorphs();positionFaceControls();status('Нижняя губа · открытие челюсти '+Math.round(100*value)+' %');return;
+  }
+ }
  const result=solveFaceControls(rig,{[key]:target.toArray()},poseDragWeights,{targetProjection:{[key]:projection}});
  playing=false;stopMixer();for(const [name,value] of Object.entries(result.weightsByName))if(mesh.morphTargetDictionary?.[name]!==undefined)mesh.morphTargetInfluences![mesh.morphTargetDictionary[name]]=value;
  renderMorphs();positionFaceControls();status(`Мимика изменена: ${(LANDMARK_LABELS as any)[key]}. ${result.targetError>size*.025?'Достигнут предел выражений рига. ':''}Выберите кадр и нажмите «Поставить ключ».`);
@@ -341,8 +354,18 @@ function positionFaceControls(){
  if(tool!=='face-pose'||!activeMesh)return;const rig=controlRigs.get(activeMesh);if(!rig)return;
  for(const dot of markerOverlay.children){const c=rig.controls.find(c=>c.id===dot.userData.landmark);if(c)dot.position.copy(activeMesh.getVertexPosition(c.vertexIndex,new T.Vector3()).applyMatrix4(activeMesh.matrixWorld));}
 }
+const anatomicalCache=new WeakMap<SurfaceRegionMap,AnatomicalFace|null>();
+function anatomyFor(mesh:T.Mesh){
+ const geometry=mesh.geometry;
+ if(!geometry.index||geometry.attributes.position.count<100)return null;
+ const regions=surfaceRegions(mesh);
+ if(!anatomicalCache.has(regions))anatomicalCache.set(regions,recognizeFace(geometry.attributes.position.array,geometry.index.array,regions));
+ return anatomicalCache.get(regions)??null;
+}
 function ensureFaceMask(mesh:T.Mesh){
  let mask=masks.get(mesh)!;if(mask.some(v=>v>0))return mask;
+ const anatomy=anatomyFor(mesh);
+ if(anatomy){mask=anatomy.mask.slice();masks.set(mesh,mask);showMaskInfo();return mask;}
  const inferred=inferMeshHeadRegion(mesh);
  if(inferred.mask.some(v=>v>0)){mask=inferred.mask;masks.set(mesh,mask);showMaskInfo();colorView('mask');status('Область головы определена. Исключите кистью капюшон и волосы.');return mask;}
  throw new Error('Нажмите «Кисть: выделить» и выделите лицо без капюшона и волос.');
@@ -359,13 +382,26 @@ async function detectFaceMarkers(){return withEditorOperation('Подготов�
  if(!activeMesh)throw new Error('Сначала откройте модель.');
  const desktop=desktopRequired();resetPose();const mesh=activeMesh,mask=ensureFaceMask(mesh),template=await getFaceTemplate();lease.assertCanApply();detectCancelled=false;
  const result=await detectFaceOnSurface(mesh,mask,originalMaterials.get(mesh)!,template,(input,shape)=>desktop.faceDetect({input:Array.from(input),shape:Array.from(shape)}),camera.getWorldDirection(new T.Vector3()).toArray() as Point3,message=>{$('progress-label').textContent=message;},()=>detectCancelled||lease.cancelled);
- lease.assertCanApply();if(!meshes.includes(mesh))throw new Error('Модель изменилась во время поиска ориентиров.');landmarks.set(mesh,result.landmarks);automaticAnchors.set(mesh,result.anchors);controlRigs.delete(mesh);setTool('landmark');updateMarkers();frameFace();$('detection-info').textContent=`Распознано ${result.detected} точек · ${result.valid} на поверхности · ${result.anchors.length} привязок`;
+ lease.assertCanApply();if(!meshes.includes(mesh))throw new Error('Модель изменилась во время поиска ориентиров.');
+ const anatomy=anatomyFor(mesh);
+ if(anatomy&&!result.anchors.length&&!result.confident){
+  const candidates=anatomy.markers;
+  const anchors=anchorsFromMarkers(markersFromPositions(candidates),template.positions).anchors;
+  landmarks.set(mesh,candidates);automaticAnchors.set(mesh,anchors);controlRigs.delete(mesh);
+  setTool('landmark');colorView('');updateMarkers();frameFace();
+  $('detection-info').textContent='По геометрии лица · 13 привязок · глаза и зубные дуги';
+  status('Ориентиры найдены по поверхности лица. Проверьте углы глаз и контуры губ.');
+  return;
+ }
+ landmarks.set(mesh,result.landmarks);automaticAnchors.set(mesh,result.anchors);controlRigs.delete(mesh);setTool('landmark');updateMarkers();frameFace();$('detection-info').textContent=`Распознано ${result.detected} точек · ${result.valid} на поверхности · ${result.anchors.length} привязок`;
  status(result.confident?'Ориентиры распознаны. Проверьте 13 точек перед расчётом.':result.anchors.length?`Автопривязка лица готова: ${result.anchors.length} точек. Ручные ориентиры приблизительные; их правка переключит расчёт на ручную настройку.`:'Распознавание неуверенное. Показаны ориентиры по пропорциям шаблона — уточните их вручную.');
 });}
 async function faceRig(selected=false){return withEditorOperation('Подготовка лицевого рига…',lease=>faceRigImpl(selected,lease));}
 async function faceRigImpl(selected:boolean,lease:OperationLease){
  if(!activeMesh)throw new Error('Сначала откройте модель.');
  const desktop=desktopRequired(),mesh=activeMesh;setTool('landmark');resetPose();const mask=ensureFaceMask(mesh);let lm=landmarks.get(mesh);
+ const anatomy=anatomyFor(mesh);
+ if(!lm?.lowerLip&&!Object.keys(lm??{}).length&&anatomy){lm={...anatomy.markers};landmarks.set(mesh,lm);updateMarkers();frameFace();}
  if(!lm||FACE_MARKER_CATALOG.some(m=>!lm![m.id])){await seedFaceMarkers(lease);throw new Error('Проверьте 13 ориентиров и запустите расчёт снова.');}
  const template=await getFaceTemplate();lease.assertCanApply();const manual=anchorsFromMarkers(markersFromPositions(lm),template.positions);
  const anchors=automaticAnchors.get(mesh)?.length?automaticAnchors.get(mesh)!:manual.anchors;
@@ -373,13 +409,21 @@ async function faceRigImpl(selected:boolean,lease:OperationLease){
  $('progress').hidden=false;$('progress-label').textContent='Подгонка шаблона лица…';$<HTMLProgressElement>('progress-bar').value=0;
  const off=desktop.onFaceProgress(p=>{$('progress-label').textContent=p.phase;$<HTMLProgressElement>('progress-bar').value=100*p.done/Math.max(1,p.total);});
  try{
-  const result=await desktop.faceRig({positions,indices,mask:Array.from(mask),landmarks:anchors.map(a=>({templateVertex:a.tmplVertex,userPos:a.target})),options:{amplitude:num('strength'),maxFitResidualPct:num('face-radius'),names:selected?[$<HTMLSelectElement>('expression').value]:undefined}});
+  // Independent dental and tongue surfaces follow the jaw after skin transfer.
+  const skinMask=Array.from(mask,(w,i)=>anatomy&&anatomy.regions.vertexComponents[i]!==anatomy.skin?0:w);
+  const result=await desktop.faceRig({positions,indices,mask:skinMask,landmarks:anchors.map(a=>({templateVertex:a.tmplVertex,userPos:a.target})),options:{amplitude:num('strength'),maxFitResidualPct:num('face-radius'),names:selected?[$<HTMLSelectElement>('expression').value]:undefined}});
   lease.assertCanApply();if(!meshes.includes(mesh))throw new Error('Модель изменилась во время расчёта.');
+  let anatomicalJaw=selected&&!!mesh.userData.faceRig?.anatomicalJaw;
+  if(anatomy)for(const shape of result.shapes){
+   const corrected=correctExpression(anatomy,indices,mask,shape.name,shape.deltas,num('strength'));
+   if(shape.name==='jawOpen')anatomicalJaw=corrected;
+  }
   const attrs=mesh.geometry.morphAttributes.position||[];
   if(!mesh.geometry.morphTargetsRelative){const p=mesh.geometry.attributes.position;for(const attr of attrs)for(let i=0;i<attr.count;i++)for(let k=0;k<3;k++)attr.setComponent(i,k,attr.getComponent(i,k)-p.getComponent(i,k));}
   const names=Object.keys(mesh.morphTargetDictionary||{}).sort((a,b)=>mesh.morphTargetDictionary![a]-mesh.morphTargetDictionary![b]);
   for(const shape of result.shapes){const attr=new T.BufferAttribute(new Float32Array(shape.deltas),3);attr.name=shape.name;const i=names.indexOf(shape.name);if(i>=0)attrs[i]=attr;else{names.push(shape.name);attrs.push(attr);}}
-  mesh.geometry.morphAttributes.position=attrs;mesh.geometry.morphTargetsRelative=true;mesh.updateMorphTargets();allMaterials(mesh).forEach(mat=>mat.needsUpdate=true);controlRigs.delete(mesh);mesh.userData.faceRig={engine:result.engine,metrics:result.metrics};
+  if(anatomy&&anatomicalJaw)shadeOralCavity(mesh,anatomy,allMaterials(mesh));
+  mesh.geometry.morphAttributes.position=attrs;mesh.geometry.morphTargetsRelative=true;mesh.updateMorphTargets();allMaterials(mesh).forEach(mat=>mat.needsUpdate=true);controlRigs.delete(mesh);mesh.userData.faceRig={engine:result.engine,metrics:result.metrics,anatomicalJaw};
   getControlRig(mesh);setTool('face-pose');renderMorphs();colorView('');updateMarkers();positionFaceControls();status(`Лицевой риг готов: ${result.shapes.length} выражений. Тяните точки или используйте ползунки. Ошибка подгонки ${result.metrics.fitMeanResidualPct.toFixed(2)}%.`);
  }finally{off();}
 }
@@ -411,6 +455,28 @@ $<HTMLInputElement>('strength').oninput=()=>{$('strength-value').textContent=num
 $<HTMLInputElement>('face-brush').oninput=()=>updateBrushCursor();$<HTMLInputElement>('brush').oninput=()=>updateBrushCursor();bind('mask-clear',()=>{if(activeMesh){masks.get(activeMesh)!.fill(0);invalidateFace(activeMesh);colorView('mask');showMaskInfo();}});bind('mask-view',()=>colorView(viewColor==='mask'?'':'mask'));
 bind('frame-face',frameFace);bind('mask-default',()=>withEditorOperation('Подготовка ориентиров…',seedFaceMarkers));bind('face-detect',detectFaceMarkers);
 bind('face-pose',()=>{if(tool==='face-pose'){leaveTool();return;}if(!activeMesh)throw new Error('Сначала откройте модель.');getControlRig(activeMesh);colorView('');setTool('face-pose');updateMarkers();positionFaceControls();status('Тяните точки левой кнопкой — лицо деформируется. Для записи выберите кадр и поставьте ключ.');});
+bind('fit-openings',()=>{
+ const mesh=activeMesh;
+ if(!mesh)throw new Error('Сначала откройте модель.');
+ const anatomy=anatomyFor(mesh);
+ if(!anatomy)throw new Error('Не найдена пара отдельных глаз и зубных дуг. Формы оставлены без изменений.');
+ const names=['eyeBlinkLeft','eyeBlinkRight','jawOpen'];
+ const targets=names.map(n=>mesh.morphTargetDictionary?.[n]);
+ if(!mesh.geometry.morphTargetsRelative||targets.some(i=>i===undefined)||!landmarks.get(mesh)?.lowerLip)
+  throw new Error('Сначала выполните авториг лица и проверьте ориентиры.');
+ const mask=ensureFaceMask(mesh);
+ resetPose();colorView('');
+ for(const [k,name] of names.entries()){
+  const a=new T.BufferAttribute(new Float32Array(mask.length*3),3);
+  correctExpression(anatomy,mesh.geometry.index!.array,mask,name,a.array as Float32Array);
+  a.name=name;mesh.geometry.morphAttributes.position![targets[k]!]=a;
+ }
+ mesh.geometry.dispose();controlRigs.delete(mesh);
+ shadeOralCavity(mesh,anatomy,allMaterials(mesh));
+ mesh.userData.faceRig={...mesh.userData.faceRig,anatomicalJaw:true};
+ getControlRig(mesh);setTool('face-pose');updateMarkers();positionFaceControls();frameFace();
+ status('Пересчитаны веки и челюсть. Потяните нижнюю губу вниз.');
+});
 bind('mask-existing',()=>{if(!activeMesh) return;const m=activeMesh,mask=masks.get(m)!;if(!mask.some(v=>v>0))throw new Error('Сначала выделите область лица');const p=m.geometry.attributes.position;const relative=m.geometry.morphTargetsRelative;for(const attr of m.geometry.morphAttributes.position||[]){for(let i=0;i<attr.count;i++)for(let k=0;k<3;k++){const base=relative?0:p.getComponent(i,k);attr.setComponent(i,k,base+(attr.getComponent(i,k)-base)*mask[i]);}attr.needsUpdate=true;}controlRigs.delete(m);updateMarkers();status('Деформации за пределами маски обнулены');});
 $<HTMLSelectElement>('bone-list').onchange=e=>{setTool('select');selectBone(bones[Number((e.target as HTMLSelectElement).value)]);};$<HTMLSelectElement>('mesh-list').onchange=e=>selectMesh(meshes[Number((e.target as HTMLSelectElement).value)]);
 $<HTMLInputElement>('wire').onchange=e=>meshes.forEach(m=>allMaterials(m).forEach(mat=>{if('wireframe'in mat)(mat as T.MeshStandardMaterial).wireframe=(e.target as HTMLInputElement).checked;}));
