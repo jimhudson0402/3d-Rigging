@@ -94,6 +94,7 @@ async function fixture(){
   const template=process.env.RIG_TEMPLATE_PATH||path.join(project,'models/arkit_template.bin');
   const {stdout}=await promisify(execFile)(native,['--template',template,'--template-info'],{cwd:project,maxBuffer:64*1024*1024,timeout:60000,windowsHide:true});
   const info=JSON.parse(stdout);assert.equal(info.ok,true);assert.equal(info.vertexCount,26719);assert.equal(info.shapeCount,51);
+  report.nativeRuntime={file:path.basename(native),sha256:createHash('sha256').update(await fs.readFile(native)).digest('hex'),engine:info.engine};
   manualReference=Object.fromEntries(info.templateAnchors.map(anchor=>[anchor.name,anchor.userPos]));
   // Read publisher deltas only as independent coverage and output oracles. They are
   // never attached to the input GLB or applied to renderer state.
@@ -237,10 +238,16 @@ try {
   const before=await state(),marker=before.projectedLandmarks.lowerLip;assert.ok(marker,'lower-lip control must be visible');
   await drag(marker,{x:marker.x,y:marker.y+34});const posed=await morphState();
   assert.ok(Object.values(posed.weights).some(v=>v>.01),'direct pointer drag must change model morph influences');
+  const pointerTarget={x:marker.x,y:marker.y+34};
+  await page.waitForFunction(target=>{const actual=window.rigEditor.interaction.projectedLandmarks.lowerLip;return actual&&Math.hypot(actual.x-target.x,actual.y-target.y)<2;},pointerTarget,{timeout:15000});
+  const posedMarker=(await state()).projectedLandmarks.lowerLip;
+  const screenResidual=Math.hypot(posedMarker.x-pointerTarget.x,posedMarker.y-pointerTarget.y),weightNorm=Math.hypot(...Object.values(posed.weights)),saturated=Object.values(posed.weights).filter(w=>w>.99).length;
+  assert.ok(weightNorm<1,`neutral34px lower-lip drag must not create a high-energy cancelling blend (norm ${weightNorm})`);
+  assert.equal(saturated,0,'neutral34px lower-lip drag must not saturate competing channels');
   assert.deepEqual((await state()).landmarks,landmarksBefore,'face posing must not move original rest landmarks');
   const deformed=await page.evaluate(()=>{const m=window.rigEditor.meshes[0],p=m.geometry.attributes.position;let max=0,moved=0;for(let i=0;i<p.count;i++){const d=[0,0,0];for(let j=0;j<m.morphTargetInfluences.length;j++){const w=m.morphTargetInfluences[j];if(w){const a=m.geometry.morphAttributes.position[j];d[0]+=w*a.getX(i);d[1]+=w*a.getY(i);d[2]+=w*a.getZ(i);}}const n=Math.hypot(...d);if(n>1e-8)moved++;max=Math.max(max,n);}return {moved,maxDisplacement:max};});
   assert.ok(deformed.moved>10&&deformed.maxDisplacement>1e-5,'actual model vertices must deform');
-  report.checks.pointerPose={control:'lowerLip',weights:Object.fromEntries(Object.entries(posed.weights).filter(([,v])=>v>.001)),...deformed,restLandmarksUnchanged:true};await shot('dragged-expression');
+  report.checks.pointerPose={control:'lowerLip',screenResidualPixels:screenResidual,weightNorm,saturatedChannels:saturated,regressionScope:'Fixed34px downward drag on neutral original-template fixture; low cancelling-coefficient energy is not a general collision proof',weights:Object.fromEntries(Object.entries(posed.weights).filter(([,v])=>v>.001)),...deformed,restLandmarksUnchanged:true};await shot('dragged-expression');
   await input('frame',45);await page.locator('#key').click();await page.locator('#reset').click();
   assert.ok(Object.values((await morphState()).weights).every(v=>v===0));
   await input('frame',90);await page.locator('#key').click();
