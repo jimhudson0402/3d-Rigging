@@ -59,7 +59,7 @@ let worker:Worker|null=null,workReject:((e:Error)=>void)|null=null;
 let nativeBusy=false,detectCancelled=false,templatePromise:Promise<FaceTemplate>|null=null;
 const operationGate=new ExclusiveOperationGate();
 const automaticAnchors=new Map<T.Mesh,FaceAnchor[]>(),controlRigs=new Map<T.Mesh,FaceControlRig>();
-let poseDragPlane:T.Plane|null=null,poseDragWeights:number[]=[];
+let poseDrag:{plane:T.Plane;offset:T.Vector3;weights:number[];moved:boolean}|null=null;
 let latestCapture:any=null,neutralCapture:any=null,captureRecording=false,captureStartTimestamp=0,captureStartFrame=0;
 let captureEnabled=false,captureLastReceived=0,captureStale=false;
 function pauseCapture(){if($<HTMLInputElement>('capture-live').checked){$<HTMLInputElement>('capture-live').checked=false;captureRecording=false;$('capture-record').textContent='Записать захват в клип';$('capture-state').textContent='Применение мимики приостановлено для ручной правки.';}}
@@ -103,7 +103,7 @@ function setTool(t:string){
 }
 function enterPoseMode(){mode='pose';$('pose-mode').classList.add('active');$('rest-mode').classList.remove('active');$('mode-hint').textContent='Временная поза не меняет исходный скелет.';updateFields();}
 function finishPointer(){
- isPointer=false;draggedLandmark=null;poseDragPlane=null;
+ isPointer=false;draggedLandmark=null;poseDrag=null;
  if(pointerId!==null&&renderer.domElement.hasPointerCapture(pointerId))renderer.domElement.releasePointerCapture(pointerId);
  pointerId=null;if(!dragging)orbit.enabled=true;
 }
@@ -235,7 +235,7 @@ renderer.domElement.addEventListener('pointerdown',e=>{
  if(tool==='mask-surface-add'||tool==='mask-surface-remove'){selectSurface(e);return;}
  const picked=['mask-add','mask-remove','weight-mode'].includes(tool)?null:markerHit(e);
  if(picked){
-  if(tool==='face-pose'&&activeMesh){pauseCapture();const rig=getControlRig(activeMesh),control=rig.controls.find(c=>c.id===picked);if(!control)return;if(!control.movable){status('Эта точка служит ориентиром и не двигается в доступных выражениях. Выберите губу, угол глаза или бровь.');return;}const world=activeMesh.getVertexPosition(control.vertexIndex,new T.Vector3()).applyMatrix4(activeMesh.matrixWorld);poseDragPlane=new T.Plane().setFromNormalAndCoplanarPoint(camera.getWorldDirection(new T.Vector3()),world);poseDragWeights=rig.morphNames.map(name=>activeMesh!.morphTargetInfluences?.[activeMesh!.morphTargetDictionary?.[name]??-1]||0);}
+  if(tool==='face-pose'&&activeMesh){if(!beginFaceControlDrag(e,activeMesh,picked))return;}
   else{resetPose();setTool('landmark');}
   $<HTMLSelectElement>('landmark').value=picked;draggedLandmark=picked;markerGesture=true;updateMarkers();
  }
@@ -250,13 +250,20 @@ renderer.domElement.addEventListener('pointerdown',e=>{
 renderer.domElement.addEventListener('pointermove',e=>{
  hoverPointer=e;updateBrushCursor(e);
  if(nativeBusy||!isPointer||dragging||e.buttons!==1)return;
- if(draggedLandmark){if(Math.hypot(e.clientX-down.x,e.clientY-down.y)>2){if(tool==='face-pose')dragFaceControl(e,draggedLandmark);else moveLandmark(e,draggedLandmark);}return;}
+ if(draggedLandmark){
+  const pastThreshold=Math.hypot(e.clientX-down.x,e.clientY-down.y)>2;
+  if(tool==='face-pose'&&poseDrag){
+   poseDrag.moved||=pastThreshold;
+   if(poseDrag.moved)dragFaceControl(e,draggedLandmark);
+  }else if(tool==='landmark'&&pastThreshold)moveLandmark(e,draggedLandmark);
+  return;
+ }
  if(['mask-add','mask-remove','weight-mode'].includes(tool))brush(e);
  else if(tool==='ik'&&selectedBone){pointerRay(e);const plane=new T.Plane().setFromNormalAndCoplanarPoint(camera.getWorldDirection(new T.Vector3()),selectedBone.getWorldPosition(new T.Vector3()));const target=ray.ray.intersectPlane(plane,new T.Vector3());if(target){pauseCapture();playing=false;stopMixer();$('play').textContent='▶ Воспроизвести';solveCCD(bones,bones.indexOf(selectedBone),target,{stretch:$<HTMLInputElement>('stretch').checked,chainLength:2,maxStretch:1.5,restLengths:bones.map(b=>rest.get(b)?.p.length()??b.position.length())});updateFields();}}
 });
 window.addEventListener('pointerup',e=>{if(navigationPointer===e.pointerId)navigationPointer=null;finishPointer();});
 renderer.domElement.addEventListener('pointercancel',e=>{if(navigationPointer===e.pointerId)navigationPointer=null;finishPointer();});
-renderer.domElement.addEventListener('lostpointercapture',()=>{isPointer=false;pointerId=null;draggedLandmark=null;});
+renderer.domElement.addEventListener('lostpointercapture',()=>{isPointer=false;pointerId=null;draggedLandmark=null;poseDrag=null;});
 renderer.domElement.addEventListener('pointerleave',()=>{$('brush-cursor').hidden=true;hoverPointer=null;});
 window.addEventListener('blur',()=>{if(navigationPointer!==null)renderer.domElement.dispatchEvent(new PointerEvent('pointercancel',{pointerId:navigationPointer,pointerType:'mouse'}));navigationPointer=null;finishPointer();$('brush-cursor').hidden=true;hoverPointer=null;});
 window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!nativeBusy){leaveTool();}});
@@ -329,8 +336,29 @@ function skinDeformationMatrix(mesh:T.Mesh,index:number){
  for(let k=0;k<4;k++){const w=weights.getComponent(index,k),bone=ids.getComponent(index,k);for(let j=0;j<16;j++)mix.elements[j]+=mesh.skeleton.boneMatrices![bone*16+j]*w;}
  return mix.premultiply(mesh.bindMatrixInverse).multiply(mesh.bindMatrix);
 }
+function beginFaceControlDrag(e:PointerEvent,mesh:T.Mesh,key:string){
+ const rig=getControlRig(mesh),control=rig.controls.find(c=>c.id===key);
+ if(!control?.movable){
+  status('Эта точка служит ориентиром и не двигается в доступных выражениях. Выберите губу, угол глаза или бровь.');
+  return false;
+ }
+ const world=mesh.getVertexPosition(control.vertexIndex,new T.Vector3()).applyMatrix4(mesh.matrixWorld);
+ const plane=new T.Plane().setFromNormalAndCoplanarPoint(camera.getWorldDirection(new T.Vector3()),world);
+ pointerRay(e);
+ const hit=ray.ray.intersectPlane(plane,new T.Vector3());
+ if(!hit)return false;
+ pauseCapture();
+ const weights=rig.morphNames.map(name=>mesh.morphTargetInfluences?.[mesh.morphTargetDictionary?.[name]??-1]||0);
+ poseDrag={plane,offset:world.sub(hit),weights,moved:false};
+ return true;
+}
 function dragFaceControl(e:PointerEvent,key:string){
- if(!activeMesh||!poseDragPlane)return;pointerRay(e);const hit=ray.ray.intersectPlane(poseDragPlane,new T.Vector3());if(!hit)return;
+ if(!activeMesh||!poseDrag)return;
+ pointerRay(e);
+ const hit=ray.ray.intersectPlane(poseDrag.plane,new T.Vector3());
+ if(!hit)return;
+ hit.add(poseDrag.offset);
+ const weights=poseDrag.weights;
  const mesh=activeMesh,rig=getControlRig(mesh),control=rig.controls.find(c=>c.id===key);if(!control)return;
  const skin=skinDeformationMatrix(mesh,control.vertexIndex);
  if(Math.abs(skin.determinant())<1e-12){status('Сбросьте позу: масштаб управляющей точки вырожден.');return;}
@@ -338,15 +366,15 @@ function dragFaceControl(e:PointerEvent,key:string){
  const target=mesh.worldToLocal(hit.clone()).applyMatrix4(skin.invert());
  const jaw=rig.morphNames.indexOf('jawOpen');
  if(key==='lowerLip'&&mesh.userData.faceRig?.anatomicalJaw&&jaw>=0){
-  const start=evaluateFaceControls(rig,poseDragWeights)[key];
+  const start=evaluateFaceControls(rig,weights)[key];
   const delta=[0,1,2].map(axis=>rig.matrix[(rig.controls.indexOf(control)*3+axis)*rig.morphNames.length+jaw]);
-  const value=jawDragWeight(delta,target.toArray().map((v,i)=>v-start[i]),projection,poseDragWeights[jaw]);
+  const value=jawDragWeight(delta,target.toArray().map((v,i)=>v-start[i]),projection,weights[jaw]);
   if(value!==null){
    playing=false;stopMixer();mesh.morphTargetInfluences![mesh.morphTargetDictionary!.jawOpen]=value;
    renderMorphs();positionFaceControls();status('Нижняя губа · открытие челюсти '+Math.round(100*value)+' %');return;
   }
  }
- const result=solveFaceControls(rig,{[key]:target.toArray()},poseDragWeights,{targetProjection:{[key]:projection}});
+ const result=solveFaceControls(rig,{[key]:target.toArray()},weights,{targetProjection:{[key]:projection}});
  playing=false;stopMixer();for(const [name,value] of Object.entries(result.weightsByName))if(mesh.morphTargetDictionary?.[name]!==undefined)mesh.morphTargetInfluences![mesh.morphTargetDictionary[name]]=value;
  renderMorphs();positionFaceControls();status(`Мимика изменена: ${(LANDMARK_LABELS as any)[key]}. ${result.targetError>size*.025?'Достигнут предел выражений рига. ':''}Выберите кадр и нажмите «Поставить ключ».`);
 }
