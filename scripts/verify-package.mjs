@@ -24,19 +24,21 @@ if (executable.toString('ascii', pe, pe + 4) !== 'PE\0\0' || executable.readUInt
   throw new Error('EXE не является Windows PE x64.');
 }
 const asar = path.join(directory, 'resources', 'app.asar');
-const contents = listPackage(asar);
+const contents = listPackage(asar).map(name => name.replaceAll('\\', '/'));
+// asar's directory walker uses the host path separator, including on Windows.
+const readArchived = name => extractFile(asar, path.join(...name.split('/')));
 for (const name of ['/package.json', '/electron/main.cjs', '/electron/preload.cjs', '/dist/index.html']) {
   if (!contents.includes(name)) throw new Error(`В app.asar нет ${name}`);
 }
-const packagedJson = JSON.parse(extractFile(asar, 'package.json').toString());
+const packagedJson = JSON.parse(readArchived('package.json').toString());
 if (packagedJson.version !== pkg.version || packagedJson.main !== pkg.main) throw new Error('Неверная версия пакета.');
 for (const name of ['dist/index.html', 'electron/main.cjs', 'electron/preload.cjs', 'README.md', 'docs/acceptance.md', 'docs/performance.md']) {
-  if (!extractFile(asar, name).equals(await readFile(path.join(root, name)))) throw new Error(`В пакете устарел ${name}`);
+  if (!readArchived(name).equals(await readFile(path.join(root, name)))) throw new Error(`В пакете устарел ${name}`);
 }
-const html = extractFile(asar, 'dist/index.html').toString();
+const html = readArchived('dist/index.html').toString();
 const rendererBundle = (html.match(/src="[^"]*\/(index-[^"]+\.js)"/) || [])[1];
 if (!rendererBundle) throw new Error('Не найдена точка входа renderer.');
-if (!extractFile(asar, `dist/assets/${rendererBundle}`).equals(await readFile(path.join(root, 'dist', 'assets', rendererBundle)))) {
+if (!readArchived(`dist/assets/${rendererBundle}`).equals(await readFile(path.join(root, 'dist', 'assets', rendererBundle)))) {
   throw new Error('В пакете устарел renderer.');
 }
 const zip = await readFile(archive);

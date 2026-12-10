@@ -1,0 +1,91 @@
+name: Windows preview build and smoke
+
+on:
+  push:
+    branches: [release/masterrig-download]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: masterrig-preview-release
+  cancel-in-progress: false
+
+env:
+  RELEASE_TAG: v0.1.0-preview.2
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install Node 24
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install locked dependencies and Electron runtime
+        run: |
+          npm ci
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run setup:runtime
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Run unit and integration tests
+        run: |
+          # Expand explicitly so test discovery is independent of cmd.exe glob handling.
+          $tests = @(Get-ChildItem tests -Filter '*.test.ts' | ForEach-Object { $_.FullName })
+          if ($tests.Count -eq 0) { throw 'No tests found.' }
+          & node --import tsx --test @tests
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build renderer and generate the public synthetic fixture
+        run: |
+          npm run build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node scripts/ci-smoke-fixture.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Package Windows x64
+        run: |
+          node scripts/package.mjs win32
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node scripts/verify-package.mjs | Set-Content -Encoding utf8 validation/windows-package.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Install isolated desktop test tooling
+        run: |
+          $tooling = Join-Path $env:RUNNER_TEMP 'masterrig-playwright'
+          npm install --prefix $tooling --no-package-lock --no-audit --no-fund playwright@1.65.2
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "NODE_PATH=$tooling\node_modules" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Run the packaged Windows application and native file workflow
+        env:
+          RIG_SOFTWARE_RENDERING: '1'
+        run: |
+          $env:RIG_EXECUTABLE = Join-Path $env:GITHUB_WORKSPACE 'release/MasterRig-win32-x64/MasterRig.exe'
+          node scripts/electron-smoke.cjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $report = Get-Content -Raw validation/electron-packaged-smoke.json | ConvertFrom-Json
+          if ($report.platform -ne 'win32' -or !$report.windowsExecuted -or !$report.sceneReopened -or $report.boneCount -ne 19 -or $report.savedGlbMagic -ne 'glTF' -or $report.errors.Count -ne 0) {
+            throw 'The packaged Windows smoke check did not validate the required workflow.'
+          }
+      - name: Upload to the existing draft without publishing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $raw = gh release view $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY --json isDraft,isPrerelease,tagName
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $release = $raw | ConvertFrom-Json
+          if (!$release.isDraft -or !$release.isPrerelease -or $release.tagName -ne $env:RELEASE_TAG) {
+            throw 'Expected an existing draft prerelease. This workflow never creates or publishes releases.'
+          }
+          gh release upload $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY --clobber `
+            release/MasterRig-win32-x64.zip `
+            release/MasterRig-win32-x64.zip.sha256 `
+            validation/windows-package.json `
+            validation/electron-packaged-smoke.json `
+            validation/ci-smoke-fixture.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
